@@ -45,4 +45,8 @@ return [
     'audience' => env('MAILCHIMP_AUDIENCE_ID'),
     ],
 
+    'whatsapp' => [
+        'api_key' => env('WHATSAPP_API_KEY'),
+    ],
+
 ];

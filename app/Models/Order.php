@@ -79,7 +79,7 @@ class Order extends Model
 
     public function customer(): BelongsTo
     {
-        return $this->belongsTo(related: Customer::class);
+        return $this->belongsTo(Customer::class, 'user_id');
     }
     public function customername()
     {

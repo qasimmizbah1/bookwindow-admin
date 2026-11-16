@@ -75,6 +75,7 @@ Route::post('/razorpay/webhook', [CheckoutController::class, 'razorpayWebhook'])
 Route::post('/razorpay/cancel', [CheckoutController::class, 'handlePaymentCancel'])->name('razorpay.cancel.direct');
 
 Route::get('orders/{order_number}', [OrderApiController::class, 'show']);
+Route::get('orders-by-phone/{phone}', [OrderApiController::class, 'ordersByPhone'])->middleware('throttle:60,1');
 
 Route::prefix('my-account')->group(function () {
 
