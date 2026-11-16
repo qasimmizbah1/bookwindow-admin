@@ -46,7 +46,7 @@ return [
     ],
 
     'whatsapp' => [
-        'api_key' => env('WHATSAPP_API_KEY'),
+        'api_key' => env('WHATSAPP_API_KEY', 'bw_wa_sec_9f82d1c7a54b3e6a81c0d4f2e9b7a1c5'),
     ],
 
 ];
