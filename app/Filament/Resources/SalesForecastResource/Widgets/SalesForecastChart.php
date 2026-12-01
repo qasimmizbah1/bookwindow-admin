@@ -19,7 +19,7 @@ class SalesForecastChart extends ChartWidget
     protected function getData(): array
     {
         // Get actual data
-        $actualData = Order::query()
+        $actualData = Order::validForReports()
             ->selectRaw('
                 DATE_FORMAT(created_at, "%Y-%m") as month,
                 SUM(total_amount) as total_sales,
@@ -47,12 +47,12 @@ class SalesForecastChart extends ChartWidget
         
         // Add forecast if we don't already have next month's data
         if (!in_array($nextMonth, array_column($actualData->toArray(), 'month'))) {
-            $lastMonthSales = end($salesData);
-            $lastMonthOrders = end($ordersData);
+            $lastMonthSales = !empty($salesData) ? (float) end($salesData) : 0.0;
+            $lastMonthOrders = !empty($ordersData) ? (int) end($ordersData) : 0;
             
             // Simple forecast: 10% increase
-            $forecastSales = $lastMonthSales * 1.10;
-            $forecastOrders = $lastMonthOrders * 1.10;
+            $forecastSales = round($lastMonthSales * 1.10, 2);
+            $forecastOrders = (int) round($lastMonthOrders * 1.10);
             
             $labels[] = Carbon::createFromFormat('Y-m', $nextMonth)->format('M Y') . ' (Forecast)';
             $salesData[] = $forecastSales;

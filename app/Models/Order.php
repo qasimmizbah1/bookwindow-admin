@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -56,6 +57,28 @@ class Order extends Model
     protected $casts = [
         'called_at' => 'datetime',
     ];
+
+    /**
+     * Filter out cancelled/declined/refunded and unpaid Razorpay orders for reports & dashboard.
+     */
+    public static function applyValidReportFilters(Builder $query, string $table = 'orders'): Builder
+    {
+        return $query
+            ->where(function (Builder $q) use ($table) {
+                $q->whereNull("{$table}.status")
+                    ->orWhereNotIn("{$table}.status", ['cancelled', 'declined', 'refunded']);
+            })
+            ->where(function (Builder $q) use ($table) {
+                $q->where("{$table}.payment_method", '!=', 'razorpay')
+                    ->orWhereNull("{$table}.payment_method")
+                    ->orWhere("{$table}.payment_status", 'paid');
+            });
+    }
+
+    public function scopeValidForReports(Builder $query, string $table = 'orders'): Builder
+    {
+        return static::applyValidReportFilters($query, $table);
+    }
     
 
     public const CALL_STATUS_PENDING = 'pending';

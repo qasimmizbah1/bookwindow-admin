@@ -8,6 +8,7 @@ use Filament\Forms\Form;
 use Filament\Resources\Resource;
 use Filament\Tables;
 use Filament\Tables\Table;
+use App\Models\Order;
 use App\Models\OrderItem;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Database\Eloquent\Builder;
@@ -51,12 +52,14 @@ class SalesTopSellingProductsResource extends Resource
                         'products.id as id', // This is crucial for Filament's record identification
                         'products.id as product_id',
                         'products.name as product_name',
-                        DB::raw('COUNT(*) as total_orders'),
+                        DB::raw('COUNT(DISTINCT order_items.order_id) as total_orders'),
                         DB::raw('SUM(order_items.quantity) as total_quantity'),
                         DB::raw('SUM(order_items.quantity * order_items.price) as total_revenue'),
                     ])
                     ->join('products', 'order_items.product_id', '=', 'products.id')
                     ->join('orders', 'order_items.order_id', '=', 'orders.id')
+                    ->whereNull('orders.deleted_at')
+                    ->where(fn (Builder $q) => Order::applyValidReportFilters($q, 'orders'))
                     ->groupBy('products.id', 'products.name')
                     ->orderByDesc('total_orders');
                     
@@ -70,8 +73,8 @@ class SalesTopSellingProductsResource extends Resource
                 };
 
             })
-            ->defaultPaginationPageOption(5)
-            ->paginated([5])
+            ->defaultPaginationPageOption(10)
+            ->paginated([5, 10, 25, 50])
             ->columns([
                 Tables\Columns\TextColumn::make('product_id')
                     ->label('Product ID')
@@ -101,7 +104,7 @@ class SalesTopSellingProductsResource extends Resource
                     ]),
                 Tables\Columns\TextColumn::make('total_revenue')
                     ->label('Total Revenue (' . currency_symbol() . ')')
-                    
+                    ->numeric(decimalPlaces: 2)
                     ->sortable()
                     ->summarize([
                             Tables\Columns\Summarizers\Sum::make()

@@ -4,6 +4,7 @@ namespace App\Filament\Resources;
 
 use App\Filament\Resources\SalesByProductsAndCategoryResource\Pages;
 use App\Models\Category;
+use App\Models\Order;
 use App\Models\Product;
 use Filament\Resources\Resource;
 use Filament\Tables;
@@ -39,6 +40,7 @@ class SalesByProductsAndCategoryResource extends Resource
                     ->width('400px'),
                 TextColumn::make('total_sales')
                     ->label('Total Sales (' . currency_symbol() . ')')
+                    ->numeric(decimalPlaces: 2)
                     ->summarize([
                         Tables\Columns\Summarizers\Sum::make()
                             ->label('Total Sales')
@@ -121,7 +123,7 @@ class SalesByProductsAndCategoryResource extends Resource
         
         // Get the active filters
         $livewire = filament()->getCurrentPanel()->getLivewire();
-        $reportType = $livewire->tableFilters['report_type']['value'] ?? 'product';
+        $reportType = $livewire->tableFilters['report_type']['value'] ?? Session::get('product_type_filter', 'product');
 
         if ($reportType === 'category') {
             return Category::query()
@@ -135,22 +137,26 @@ class SalesByProductsAndCategoryResource extends Resource
                 ->leftJoin('products', 'products.category_id', '=', 'categories.id')
                 ->leftJoin('order_items', 'order_items.product_id', '=', 'products.id')
                 ->leftJoin('orders', 'orders.id', '=', 'order_items.order_id')
+                ->whereNull('orders.deleted_at')
+                ->where(fn (Builder $q) => Order::applyValidReportFilters($q, 'orders'))
                 ->groupBy('categories.id', 'categories.name')
                 ->having('total_sales', '>', 0);
-        } else {
-            return Product::query()
-                ->select([
-                    'products.id',
-                    'products.name',
-                    DB::raw('SUM(order_items.price * order_items.quantity) as total_sales'),
-                    DB::raw('SUM(order_items.quantity) as total_quantity'),
-                    DB::raw('MAX(orders.created_at) as last_order_date'),
-                ])
-                ->leftJoin('order_items', 'order_items.product_id', '=', 'products.id')
-                ->leftJoin('orders', 'orders.id', '=', 'order_items.order_id')
-                ->groupBy('products.id', 'products.name')
-                ->having('total_sales', '>', 0);
         }
+
+        return Product::query()
+            ->select([
+                'products.id',
+                'products.name',
+                DB::raw('SUM(order_items.price * order_items.quantity) as total_sales'),
+                DB::raw('SUM(order_items.quantity) as total_quantity'),
+                DB::raw('MAX(orders.created_at) as last_order_date'),
+            ])
+            ->leftJoin('order_items', 'order_items.product_id', '=', 'products.id')
+            ->leftJoin('orders', 'orders.id', '=', 'order_items.order_id')
+            ->whereNull('orders.deleted_at')
+            ->where(fn (Builder $q) => Order::applyValidReportFilters($q, 'orders'))
+            ->groupBy('products.id', 'products.name')
+            ->having('total_sales', '>', 0);
     }
 
     public static function getPages(): array

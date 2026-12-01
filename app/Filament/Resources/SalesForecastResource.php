@@ -47,7 +47,8 @@ class SalesForecastResource extends Resource
                     }),
 
                 TextColumn::make('total_sales')
-                    ->label('Total Sales (' . currency_symbol() . ')'),
+                    ->label('Total Sales (' . currency_symbol() . ')')
+                    ->numeric(decimalPlaces: 2),
                 TextColumn::make('order_count')
                     ->label('Number of Orders'),
             ])
@@ -106,6 +107,7 @@ class SalesForecastResource extends Resource
     $nextMonth = Carbon::now()->addMonth()->format('Y-m');
     
     $baseQuery = parent::getEloquentQuery()
+        ->validForReports()
         ->selectRaw('
             DATE_FORMAT(created_at, "%Y-%m") as month,
             MIN(id) as id,
@@ -115,17 +117,17 @@ class SalesForecastResource extends Resource
         ->groupBy('month');
     
     // Get current month's actual data for calculation
-    $currentData = Order::query()
+    $currentData = Order::validForReports()
         ->selectRaw('
-            SUM(total_amount) as current_sales,
+            COALESCE(SUM(total_amount), 0) as current_sales,
             COUNT(*) as current_orders
         ')
         ->whereRaw('DATE_FORMAT(created_at, "%Y-%m") = ?', [$currentMonth])
         ->first();
     
     // Calculate forecast values (10% increase)
-    $forecastSales = $currentData ? $currentData->current_sales * 1.10 : 0;
-    $forecastOrders = $currentData ? round($currentData->current_orders * 1.10) : 0;
+    $forecastSales = $currentData ? round((float) $currentData->current_sales * 1.10, 2) : 0;
+    $forecastOrders = $currentData ? (int) round((int) $currentData->current_orders * 1.10) : 0;
     
     // Add forecast only if next month doesn't exist
     $baseQuery->union(

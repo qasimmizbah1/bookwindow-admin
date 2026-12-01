@@ -80,7 +80,7 @@ class SalesOrdersResource extends Resource
                     ->numeric(decimalPlaces: 2)
                     ->sortable()
                     ->summarize([
-                        Tables\Columns\Summarizers\Sum::make()->money(),
+                        Tables\Columns\Summarizers\Sum::make()->money('inr'),
                     ]),
                     
                 Tables\Columns\TextColumn::make('status')
@@ -111,12 +111,11 @@ class SalesOrdersResource extends Resource
                 Tables\Columns\TextColumn::make('items_count')
                     ->label('Items')
                     ->counts('items')
-                    ->sortable()
-                    ->summarize([
-                        Tables\Columns\Summarizers\Sum::make(),
-                    ]),
+                    ->sortable(),
             ])
            ->modifyQueryUsing(function (Builder $query) {
+                Order::applyValidReportFilters($query);
+
                 // Apply the filter from session
                 $filter = Session::get('payment_method_filter', 'all');
                 if ($filter !== 'all') {

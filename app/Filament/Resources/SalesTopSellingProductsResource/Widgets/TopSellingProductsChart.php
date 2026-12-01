@@ -2,10 +2,12 @@
 
 namespace App\Filament\Resources\SalesTopSellingProductsResource\Widgets;
 
+use App\Models\Order;
 use App\Models\OrderItem;
 use Filament\Widgets\ChartWidget;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Session;
+use Illuminate\Support\Str;
 
 class TopSellingProductsChart extends ChartWidget
 {
@@ -32,6 +34,8 @@ class TopSellingProductsChart extends ChartWidget
                 DB::raw('COUNT(DISTINCT order_items.order_id) as total_orders'),
             ])
             ->join('orders', 'order_items.order_id', '=', 'orders.id')
+            ->whereNull('orders.deleted_at')
+            ->where(fn ($q) => Order::applyValidReportFilters($q, 'orders'))
             ->when($this->filter, function ($query) {
                 return match ($this->filter) {
                     'today' => $query->whereDate('orders.created_at', today()),
@@ -66,7 +70,7 @@ class TopSellingProductsChart extends ChartWidget
                     'yAxisID' => 'y1',
                 ],
             ],
-            'labels' => $data->map(fn ($item) => 'Product ID - ' . $item->product_id), // Simplified label
+            'labels' => $data->map(fn ($item) => Str::limit($item->product_name ?: ('Product #' . $item->product_id), 25)),
             'rawData' => $data,
         ];
     }
