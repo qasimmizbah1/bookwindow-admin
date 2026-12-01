@@ -746,6 +746,86 @@ class CheckoutController extends Controller
         $order = $query->first();
 
         if ($order) {
+            // Never cancel an order that is already paid
+            if ($order->payment_status === 'paid') {
+                return response()->json([
+                    'success' => true,
+                    'already_paid' => true,
+                    'order_number' => $order->order_number,
+                    'message' => 'Payment already verified.',
+                ]);
+            }
+
+            $razorpayService = new RazorpayService();
+            $rzpOrderId = $order->razorpay_order_id ?: $request->razorpay_order_id;
+
+            // Verify with Razorpay API before marking as cancelled (e.g., UPI app switch / modal dismiss race)
+            if (!empty($rzpOrderId)) {
+                try {
+                    $payments = $razorpayService->fetchOrderPayments($rzpOrderId);
+                    $paymentItems = $payments['items'] ?? [];
+
+                    $capturedPayment = null;
+                    $authorizedPayment = null;
+
+                    foreach ($paymentItems as $payment) {
+                        $pStatus = $payment['status'] ?? '';
+                        if ($pStatus === 'captured') {
+                            $capturedPayment = $payment;
+                            break;
+                        } elseif ($pStatus === 'authorized') {
+                            $authorizedPayment = $payment;
+                        }
+                    }
+
+                    if ($capturedPayment) {
+                        $payloadArray = is_object($capturedPayment) && method_exists($capturedPayment, 'toArray')
+                            ? $capturedPayment->toArray()
+                            : (array)$capturedPayment;
+
+                        $razorpayService->markOrderAsPaid($order, $capturedPayment['id'], 'cancel_guard', $payloadArray);
+
+                        return response()->json([
+                            'success' => true,
+                            'already_paid' => true,
+                            'order_number' => $order->order_number,
+                            'message' => 'Payment was captured on Razorpay. Order marked as paid.',
+                        ]);
+                    }
+
+                    if ($authorizedPayment) {
+                        $razorpayService->logEvent([
+                            'order_id' => $order->id,
+                            'order_number' => $order->order_number,
+                            'event_type' => 'callback',
+                            'status' => 'pending',
+                            'razorpay_order_id' => $rzpOrderId,
+                            'razorpay_payment_id' => $authorizedPayment['id'] ?? null,
+                            'amount' => $order->total_amount,
+                            'message' => 'Modal dismissed while payment is authorized; keeping order as payment_pending.',
+                        ]);
+
+                        return response()->json([
+                            'success' => true,
+                            'already_paid' => false,
+                            'payment_pending' => true,
+                            'order_number' => $order->order_number,
+                            'message' => 'Payment is awaiting confirmation.',
+                        ]);
+                    }
+                } catch (\Exception $e) {
+                    Log::warning("Razorpay check failed during handlePaymentCancel for Order #{$order->order_number}: " . $e->getMessage());
+
+                    return response()->json([
+                        'success' => true,
+                        'already_paid' => false,
+                        'payment_pending' => true,
+                        'order_number' => $order->order_number,
+                        'message' => 'Unable to verify payment status immediately; keeping order pending.',
+                    ]);
+                }
+            }
+
             DB::transaction(function () use ($order) {
                 $order->update([
                     'payment_status' => 'payment_cancelled',
@@ -755,18 +835,20 @@ class CheckoutController extends Controller
                 ]);
             });
 
-            $razorpayService = new RazorpayService();
             $razorpayService->logEvent([
                 'order_id' => $order->id,
                 'order_number' => $order->order_number,
                 'event_type' => 'callback',
                 'status' => 'cancelled',
-                'razorpay_order_id' => $order->razorpay_order_id ?? $request->razorpay_order_id,
+                'razorpay_order_id' => $rzpOrderId,
                 'amount' => $order->total_amount,
                 'message' => 'Payment cancelled by customer during checkout modal',
             ]);
 
-            return response()->json(['success' => true]);
+            return response()->json([
+                'success' => true,
+                'already_paid' => false,
+            ]);
         }
 
         return response()->json(['success' => false], 404);

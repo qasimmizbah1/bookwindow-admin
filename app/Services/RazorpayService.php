@@ -237,11 +237,13 @@ class RazorpayService
                 ];
             }
 
-            // Update order status to paid and processing
+            // Update order status to paid and processing (clear any prior cancellation markers if recovered)
             $lockedOrder->update([
                 'payment_status' => 'paid',
                 'status' => 'processing',
                 'razorpay_payment_id' => $paymentId,
+                'cancelled_by' => null,
+                'cancellation_reason' => null,
             ]);
 
             // Clear cart safely
