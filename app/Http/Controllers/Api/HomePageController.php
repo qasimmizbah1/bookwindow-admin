@@ -7,6 +7,8 @@ use App\Http\Controllers\Controller;
 use App\Models\HomePage;
 use App\Models\Product;
 use App\Models\Category;
+use App\Models\Setting;
+use App\Models\Testimonial;
 use Illuminate\Http\Request;
 use App\Models\Production;
 
@@ -120,6 +122,16 @@ class HomePageController extends Controller
                 'cat_sec_title' => $homePage->cat_sec_title,
                 'cat_sec_description' => $homePage->cat_sec_description,
                 'category_sections' => $homePage->category_sections,
+            ],
+            'testimonials_section' => [
+                'title' => Setting::get('google_reviews_section_title', 'What Our Customers Say'),
+                'subtitle' => Setting::get('google_reviews_section_subtitle', 'Feedback from learners and readers across India who shop with BookWindow.in.'),
+                'testimonials' => Testimonial::active()
+                    ->minRating((int) Setting::get('google_reviews_min_rating', 4))
+                    ->orderByDesc('review_time')
+                    ->orderBy('sort_order')
+                    ->limit((int) Setting::get('google_reviews_max_display', 8))
+                    ->get(['id', 'name', 'location', 'avatar_url', 'rating', 'review', 'source', 'review_time']),
             ],
             'seo' => [
                 'meta_title' => $homePage->meta_tag_title,
