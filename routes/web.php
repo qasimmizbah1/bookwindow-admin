@@ -7,6 +7,8 @@ use App\Http\Controllers\Api\CategoryController;
 use App\Http\Controllers\Api\ProductController;
 use App\Http\Controllers\Api\PublicationController;
 use App\Http\Controllers\OrderPdfController;
+use App\Services\CacheFlushService;
+use Filament\Notifications\Notification;
 
 // Route::get('/', function () {
 //     return view('welcome');
@@ -29,6 +31,20 @@ Route::middleware(['auth'])->group(function () {
     Volt::route('settings/profile', 'settings.profile')->name('settings.profile');
     Volt::route('settings/password', 'settings.password')->name('settings.password');
     Volt::route('settings/appearance', 'settings.appearance')->name('settings.appearance');
+
+    Route::post('/admin/flush-cache', function (CacheFlushService $cacheFlushService) {
+        abort_if(auth()->user()?->isVendor(), 403);
+
+        $result = $cacheFlushService->flushAll();
+
+        Notification::make()
+            ->title($result['title'])
+            ->body($result['message'])
+            ->{$result['success'] ? 'success' : 'warning'}()
+            ->send();
+
+        return back();
+    })->name('admin.flush-cache');
 });
 
 Route::get('/orders/{order}/pdf', [OrderPdfController::class, 'download'])
