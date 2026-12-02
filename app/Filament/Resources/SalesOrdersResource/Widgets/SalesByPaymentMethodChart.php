@@ -29,7 +29,7 @@ class SalesByPaymentMethodChart extends ChartWidget
         
         if ($activeFilter === 'all') {
             // Show both payment methods as separate lines
-            $codData = Trend::query(Order::where('payment_method', 'cod'))
+            $codData = Trend::query(Order::validForReports()->where('payment_method', 'cod'))
                 ->between(
                     start: now()->subMonth(),
                     end: now(),
@@ -37,7 +37,7 @@ class SalesByPaymentMethodChart extends ChartWidget
                 ->perDay()
                 ->sum('total_amount');
             
-            $razorpayData = Trend::query(Order::where('payment_method', 'razorpay'))
+            $razorpayData = Trend::query(Order::validForReports()->where('payment_method', 'razorpay'))
                 ->between(
                     start: now()->subMonth(),
                     end: now(),
@@ -66,7 +66,7 @@ class SalesByPaymentMethodChart extends ChartWidget
             ];
         } else {
             // Show single payment method
-            $query = Order::where('payment_method', $activeFilter);
+            $query = Order::validForReports()->where('payment_method', $activeFilter);
             
             $data = Trend::query($query)
                 ->between(
