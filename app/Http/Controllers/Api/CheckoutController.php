@@ -367,6 +367,9 @@ class CheckoutController extends Controller
                 ]);
             }
 
+            // Deduct product stock atomically for COD orders
+            app(\App\Services\StockService::class)->deductForOrder($order);
+
             // Clear cart only for non-Razorpay payments
             $this->clearCartAndSendEmails($cart, $order, $request);
 

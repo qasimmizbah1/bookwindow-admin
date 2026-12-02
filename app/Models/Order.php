@@ -52,10 +52,12 @@ class Order extends Model
         'country',
         'tracking_id',
         'courier_partner',
+        'stock_deducted',
     ];
 
     protected $casts = [
         'called_at' => 'datetime',
+        'stock_deducted' => 'boolean',
     ];
 
     /**

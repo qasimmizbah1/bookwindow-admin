@@ -246,6 +246,9 @@ class RazorpayService
                 'cancellation_reason' => null,
             ]);
 
+            // Deduct product stock atomically once payment is confirmed
+            app(StockService::class)->deductForOrder($lockedOrder);
+
             // Clear cart safely
             $this->clearCartSafely($lockedOrder);
 
