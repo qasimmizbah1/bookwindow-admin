@@ -27,10 +27,13 @@ class AuthController extends Controller
             'last_name' => 'required|string|max:255',
             'email' => 'required|string|email|max:255|unique:customers',
             'phone' => ['required', 'string', 'regex:/^(\+91[\-\s]?)?[0]?[6-9]\d{9}$/'],
+            'date_of_birth' => 'required|date|before:-10 years',
             'password' => 'required|string|min:8',
         ], [
             'phone.required' => 'Mobile number is required.',
             'phone.regex' => 'Please enter a valid 10-digit mobile number.',
+            'date_of_birth.required' => 'Date of birth is required.',
+            'date_of_birth.before' => 'You must be at least 10 years old to register.',
         ]);
 
         $cleanPhone = preg_replace('/\D/', '', (string)$request->phone);
@@ -49,7 +52,7 @@ class AuthController extends Controller
             // 'city' => $request['city'],
             // 'address' => $request['address'],
             // 'zip_code' => $request['zip_code'],
-            // 'date_of_birth' => $request['date_of_birth'],
+            'date_of_birth' => $validated['date_of_birth'],
             'password' => Hash::make($validated['password']),
         ]);
 
