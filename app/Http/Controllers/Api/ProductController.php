@@ -72,6 +72,24 @@ class ProductController extends Controller
                 ], 404);
             }
 
+            $productColumns = [
+                'id',
+                'production_id',
+                'category_id',
+                'name',
+                'slug',
+                'sku',
+                'model',
+                'image',
+                'image_alt',
+                'description',
+                'mrp',
+                'price',
+                'quantity',
+                'book_language',
+                'created_at',
+            ];
+
             $productsQuery = \App\Models\Product::visibleToCustomers();
 
             if ($category->slug === 'new-in') {
@@ -84,24 +102,17 @@ class ProductController extends Controller
             }
 
             $products = $productsQuery
-                ->select(
-                    'id',
-                    'production_id',
-                    'category_id',
-                    'name',
-                    'slug',
-                    'sku',
-                    'model',
-                    'image',
-                    'image_alt',
-                    'description',
-                    'mrp',
-                    'price',
-                    'quantity',
-                    'book_language',
-                    'created_at',
-                )
+                ->select($productColumns)
                 ->get();
+
+            // Fallback: if no new products in the last 30 days, show latest 24 visible products
+            if ($category->slug === 'new-in' && $products->isEmpty()) {
+                $products = \App\Models\Product::visibleToCustomers()
+                    ->select($productColumns)
+                    ->orderByDesc('created_at')
+                    ->limit(24)
+                    ->get();
+            }
 
             // Get unique Sub Category IDs
             $subCategoryIds = $products->pluck('sub_category_id')
