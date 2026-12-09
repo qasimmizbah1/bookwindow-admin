@@ -72,10 +72,18 @@ class ProductController extends Controller
                 ], 404);
             }
 
-            $products = \App\Models\Product::visibleToCustomers()
-                ->where(function ($query) use ($category) {
+            $productsQuery = \App\Models\Product::visibleToCustomers();
+
+            if ($category->slug === 'new-in') {
+                $productsQuery->where('created_at', '>=', now()->subDays(30))
+                    ->orderByDesc('created_at');
+            } else {
+                $productsQuery->where(function ($query) use ($category) {
                     $query->whereJsonContains('category_id', (string) $category->id);
-                })
+                });
+            }
+
+            $products = $productsQuery
                 ->select(
                     'id',
                     'production_id',
@@ -91,6 +99,7 @@ class ProductController extends Controller
                     'price',
                     'quantity',
                     'book_language',
+                    'created_at',
                 )
                 ->get();
 

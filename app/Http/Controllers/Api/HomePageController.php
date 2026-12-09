@@ -57,7 +57,7 @@ class HomePageController extends Controller
                 ->select([
                     'id', 'name', 'slug', 'sku', 'model', 'author',
                     'image', 'image_alt', 'gallery', 'description', 'mrp', 'price',
-                    'book_language', 'quantity', 'production_id'
+                    'book_language', 'quantity', 'production_id', 'created_at'
                 ])
                 ->with(['production:id,name,slug'])
                 ->orderByRaw('FIELD(id, ' . implode(',', $bestSellerIds) . ')')

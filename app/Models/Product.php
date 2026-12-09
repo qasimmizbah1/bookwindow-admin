@@ -53,6 +53,8 @@ class Product extends Model
         'published_at' => 'datetime', 
     ];
 
+    protected $appends = ['is_new'];
+
     protected static function boot()
     {
         parent::boot();
@@ -157,6 +159,12 @@ class Product extends Model
     public function isActive(): bool
     {
         return $this->is_visible == 1;
+    }
+
+    // Helper: True if product was created within the last 30 days
+    public function getIsNewAttribute(): bool
+    {
+        return $this->created_at ? $this->created_at->gte(now()->subDays(30)) : false;
     }
 
     // Boot Method - Auto set updated_by

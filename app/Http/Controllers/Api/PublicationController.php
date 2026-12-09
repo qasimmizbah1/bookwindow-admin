@@ -74,7 +74,8 @@ public function productsBySlug($slug)
                 'mrp',
                 'price',
                 'quantity',
-                'category_id'
+                'category_id',
+                'created_at'
             )
             ->get();
 
