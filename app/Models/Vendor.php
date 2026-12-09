@@ -5,12 +5,21 @@ namespace App\Models;
 use App\Mail\VendorApprovedMail;
 use App\Mail\VendorSuspendedMail;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Mail;
 
 class Vendor extends Model
 {
     protected static function booted(): void
     {
+        static::saved(function () {
+            Cache::forget('active_vendor_ids');
+        });
+
+        static::deleted(function () {
+            Cache::forget('active_vendor_ids');
+        });
+
         static::updated(function (Vendor $vendor) {
             if ($vendor->wasChanged('approval_status')) {
                 $oldStatus = $vendor->getOriginal('approval_status');

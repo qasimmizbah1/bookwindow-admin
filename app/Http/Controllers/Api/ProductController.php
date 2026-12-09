@@ -17,7 +17,16 @@ class ProductController extends Controller
     // }
     public function index()
     {
-        $products = Product::visibleToCustomers()->get();
+        $products = Product::visibleToCustomers()
+            ->select([
+                'id', 'production_id', 'category_id', 'sub_category_id',
+                'name', 'slug', 'sku', 'model', 'author', 'image', 'image_alt',
+                'description', 'mrp', 'price', 'quantity', 'book_language', 'created_at',
+            ])
+            ->get()
+            ->each(function ($product) {
+                $product->description = Product::shortDescription($product->description);
+            });
 
         return response()->json($products);
     }
@@ -113,6 +122,10 @@ class ProductController extends Controller
                     ->limit(24)
                     ->get();
             }
+
+            $products->each(function ($product) {
+                $product->description = Product::shortDescription($product->description);
+            });
 
             // Get unique Sub Category IDs
             $subCategoryIds = $products->pluck('sub_category_id')

@@ -5,6 +5,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Casts\Attribute;
+use Illuminate\Support\Facades\Cache;
 
 class HomePage extends Model
 {
@@ -78,6 +79,12 @@ class HomePage extends Model
         });
         static::creating(function ($post) {
             $post->updated_by = auth()->id();
+        });
+        static::saved(function () {
+            Cache::forget('api_home_page_data');
+        });
+        static::deleted(function () {
+            Cache::forget('api_home_page_data');
         });
     }
     public function updatedBy()

@@ -6,6 +6,8 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Str;
 
 class Product extends Model
 {
@@ -128,15 +130,19 @@ class Product extends Model
      */
     public function scopeVisibleToCustomers($query)
     {
+        $activeVendorIds = Cache::remember('active_vendor_ids', 600, function () {
+            return Vendor::where('approval_status', 'approved')
+                ->whereHas('user', fn ($q) => $q->where('is_active', 1))
+                ->pluck('id')
+                ->toArray();
+        });
+
         return $query->where('is_visible', 1)
-            ->where(function ($q) {
-                $q->whereNull('vendor_id')
-                  ->orWhereHas('vendor', function ($vendorQuery) {
-                      $vendorQuery->where('approval_status', 'approved')
-                                  ->whereHas('user', function ($userQuery) {
-                                      $userQuery->where('is_active', 1);
-                                  });
-                  });
+            ->where(function ($q) use ($activeVendorIds) {
+                $q->whereNull('vendor_id');
+                if (!empty($activeVendorIds)) {
+                    $q->orWhereIn('vendor_id', $activeVendorIds);
+                }
             });
     }
 
@@ -161,6 +167,17 @@ class Product extends Model
         return $this->is_visible == 1;
     }
 
+    public static function shortDescription(?string $html, int $limit = 250): string
+    {
+        if (empty($html)) {
+            return '';
+        }
+
+        $plain = trim((string) preg_replace('/\s+/', ' ', strip_tags($html)));
+
+        return Str::limit($plain, $limit);
+    }
+
     // Helper: True if product was created within the last 30 days
     public function getIsNewAttribute(): bool
     {
@@ -180,6 +197,14 @@ class Product extends Model
             if (auth()->check()) {
                 $product->updated_by = auth()->id();
             }
+        });
+
+        static::saved(function () {
+            Cache::forget('api_home_page_data');
+        });
+
+        static::deleted(function () {
+            Cache::forget('api_home_page_data');
         });
     }
 }

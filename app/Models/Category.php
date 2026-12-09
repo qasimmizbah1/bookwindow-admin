@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Facades\Cache;
 
 class Category extends Model
 {
@@ -71,6 +72,14 @@ class Category extends Model
         });
         static::creating(function ($post) {
             $post->updated_by = auth()->id();
+        });
+        static::saved(function () {
+            Cache::forget('api_categories_tree');
+            Cache::forget('api_home_page_data');
+        });
+        static::deleted(function () {
+            Cache::forget('api_categories_tree');
+            Cache::forget('api_home_page_data');
         });
     }
     public function updatedBy()

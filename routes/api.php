@@ -34,6 +34,7 @@ use App\Http\Controllers\Api\ShippingSettingController;
 
 Route::get('/category', [CategoryController::class, 'index']);
 Route::get('/products', [ProductController::class, 'index']);
+Route::get('/products/search-suggest', [ProductSearchController::class, 'suggest']);
 Route::get('/products/{slug}', [ProductController::class, 'show']);
 Route::get('/category/{slug}', [ProductController::class, 'productsByCategorySlug']);
 Route::get('/publications', [PublicationController::class, 'index']);

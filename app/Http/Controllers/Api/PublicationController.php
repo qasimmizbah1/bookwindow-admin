@@ -77,7 +77,10 @@ public function productsBySlug($slug)
                 'category_id',
                 'created_at'
             )
-            ->get();
+            ->get()
+            ->each(function ($product) {
+                $product->description = \App\Models\Product::shortDescription($product->description);
+            });
 
 
             $categoryIds = $products->flatMap(function ($product) {

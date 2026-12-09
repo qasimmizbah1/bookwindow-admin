@@ -40,7 +40,17 @@ class AppServiceProvider extends ServiceProvider
         }
         if (class_exists(\Biostate\FilamentMenuBuilder\Models\MenuItem::class)) {
             \Illuminate\Support\Facades\Gate::policy(\Biostate\FilamentMenuBuilder\Models\MenuItem::class, \App\Policies\MenuItemPolicy::class);
+            \Biostate\FilamentMenuBuilder\Models\MenuItem::saved(fn () => \Illuminate\Support\Facades\Cache::forget('api_menu_items'));
+            \Biostate\FilamentMenuBuilder\Models\MenuItem::deleted(fn () => \Illuminate\Support\Facades\Cache::forget('api_menu_items'));
         }
+        if (class_exists(\Biostate\FilamentMenuBuilder\Models\Menu::class)) {
+            \Biostate\FilamentMenuBuilder\Models\Menu::saved(fn () => \Illuminate\Support\Facades\Cache::forget('api_menu_items'));
+            \Biostate\FilamentMenuBuilder\Models\Menu::deleted(fn () => \Illuminate\Support\Facades\Cache::forget('api_menu_items'));
+        }
+        \App\Models\Menu::saved(fn () => \Illuminate\Support\Facades\Cache::forget('api_menu_items'));
+        \App\Models\Menu::deleted(fn () => \Illuminate\Support\Facades\Cache::forget('api_menu_items'));
+        \App\Models\MenuItem::saved(fn () => \Illuminate\Support\Facades\Cache::forget('api_menu_items'));
+        \App\Models\MenuItem::deleted(fn () => \Illuminate\Support\Facades\Cache::forget('api_menu_items'));
         
     }
 }
