@@ -139,22 +139,23 @@ class ProductResource extends Resource
                             ->schema([
                                 // Category
                                 Select::make('category_id')
-                                ->label('Categories')
-                                ->multiple()
-                                ->options(function () {
-                                return Category::with('parent')
-                                ->whereNotNull('parent_id')
-                                ->get()
-                                ->mapWithKeys(function ($category) {
-                                return [
-                                $category->id => $category->name . ' (' . $category->parent->name . ')',
-                                ];
-                                })
-                                ->toArray();
-                                })
-                                ->searchable()
-                                ->preload()
-                                ->required(),
+                                    ->label('Categories')
+                                    ->multiple()
+                                    ->options(function () {
+                                        return Category::with('parent')
+                                            ->get()
+                                            ->mapWithKeys(function ($category) {
+                                                $label = $category->parent
+                                                    ? $category->name . ' (' . $category->parent->name . ')'
+                                                    : $category->name;
+
+                                                return [$category->id => $label];
+                                            })
+                                            ->toArray();
+                                    })
+                                    ->searchable()
+                                    ->preload()
+                                    ->required(),
 
 
                                 // Title
