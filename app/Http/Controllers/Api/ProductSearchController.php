@@ -10,7 +10,7 @@ class ProductSearchController extends Controller
 {
     private function extractSearchTokens(string $searchTerm): array
     {
-        $rawTokens = preg_split('/[\s,+/\\-]+/', trim($searchTerm));
+        $rawTokens = preg_split('~[\s,+/\\-]+~', trim($searchTerm));
         $tokens = array_values(array_filter($rawTokens, fn ($t) => strlen(trim($t)) > 0));
 
         // Recognize common bookstore filler words and typos (e.g. 'reet book', 'reet buk' -> matches 'reet')
