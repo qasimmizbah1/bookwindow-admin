@@ -921,7 +921,7 @@ class OrderResource extends Resource
                 // Only import action for admin
                 Action::make('import')
                     ->label('Import Orders')
-                    ->visible(fn () => auth()->user()?->isAdmin() ?? false)
+                    ->visible(false) // Temporarily hidden; enable again when needed.
                     ->action(function (array $data) {
                         $file = storage_path('app/public/' . $data['file']);
                         if (!file_exists($file)) {
@@ -940,6 +940,168 @@ class OrderResource extends Resource
                                 '.csv',
                             ]),
                     ]),
+
+                Tables\Actions\Action::make('export_orders')
+                    ->label('Export Orders CSV')
+                    ->icon('heroicon-o-arrow-down-tray')
+                    ->modalHeading('Export Orders CSV')
+                    ->modalSubmitActionLabel('Download CSV')
+                    ->form([
+                        Forms\Components\Select::make('date_range')
+                            ->label('Date Range')
+                            ->options([
+                                'this_month' => 'This Month',
+                                'this_year' => 'This Year',
+                                'monthly' => 'Select Month',
+                                'quarterly' => 'Select Quarter',
+                                'custom' => 'Custom Date Range',
+                            ])
+                            ->default('this_month')
+                            ->required()
+                            ->live(),
+                        Forms\Components\Select::make('month')
+                            ->label('Month')
+                            ->options([
+                                1 => 'January', 2 => 'February', 3 => 'March', 4 => 'April',
+                                5 => 'May', 6 => 'June', 7 => 'July', 8 => 'August',
+                                9 => 'September', 10 => 'October', 11 => 'November', 12 => 'December',
+                            ])
+                            ->default(now()->month)
+                            ->required(fn (\Filament\Forms\Get $get): bool => $get('date_range') === 'monthly')
+                            ->visible(fn (\Filament\Forms\Get $get): bool => $get('date_range') === 'monthly'),
+                        Forms\Components\Select::make('quarter')
+                            ->label('Quarter')
+                            ->options([
+                                1 => 'Quarter 1 (Jan–Mar)',
+                                2 => 'Quarter 2 (Apr–Jun)',
+                                3 => 'Quarter 3 (Jul–Sep)',
+                                4 => 'Quarter 4 (Oct–Dec)',
+                            ])
+                            ->default((int) ceil(now()->month / 3))
+                            ->required(fn (\Filament\Forms\Get $get): bool => $get('date_range') === 'quarterly')
+                            ->visible(fn (\Filament\Forms\Get $get): bool => $get('date_range') === 'quarterly'),
+                        Forms\Components\Select::make('year')
+                            ->label('Year')
+                            ->options(collect(range((int) now()->year - 10, (int) now()->year + 1))
+                                ->sortDesc()
+                                ->mapWithKeys(fn (int $year): array => [$year => (string) $year])
+                                ->all())
+                            ->default(now()->year)
+                            ->required(fn (\Filament\Forms\Get $get): bool => in_array($get('date_range'), ['monthly', 'quarterly'], true))
+                            ->visible(fn (\Filament\Forms\Get $get): bool => in_array($get('date_range'), ['monthly', 'quarterly'], true)),
+                        Forms\Components\DatePicker::make('start_date')
+                            ->label('Start Date')
+                            ->required(fn (\Filament\Forms\Get $get): bool => $get('date_range') === 'custom')
+                            ->visible(fn (\Filament\Forms\Get $get): bool => $get('date_range') === 'custom'),
+                        Forms\Components\DatePicker::make('end_date')
+                            ->label('End Date')
+                            ->required(fn (\Filament\Forms\Get $get): bool => $get('date_range') === 'custom')
+                            ->afterOrEqual('start_date')
+                            ->visible(fn (\Filament\Forms\Get $get): bool => $get('date_range') === 'custom'),
+                    ])
+                    ->action(function (array $data, $livewire) {
+                        $startDate = match ($data['date_range']) {
+                            'this_month' => now()->startOfMonth(),
+                            'this_year' => now()->startOfYear(),
+                            'monthly' => now()->setDate((int) $data['year'], (int) $data['month'], 1)->startOfMonth(),
+                            'quarterly' => now()->setDate((int) $data['year'], (((int) $data['quarter'] - 1) * 3) + 1, 1)->startOfMonth(),
+                            'custom' => \Illuminate\Support\Carbon::parse($data['start_date'])->startOfDay(),
+                        };
+                        $endDate = match ($data['date_range']) {
+                            'this_month' => now()->endOfMonth(),
+                            'this_year' => now()->endOfYear(),
+                            'monthly' => (clone $startDate)->endOfMonth(),
+                            'quarterly' => (clone $startDate)->addMonths(2)->endOfMonth(),
+                            'custom' => \Illuminate\Support\Carbon::parse($data['end_date'])->endOfDay(),
+                        };
+
+                        $query = $livewire->getFilteredSortedTableQuery()
+                            ->whereBetween('orders.created_at', [$startDate, $endDate])
+                            ->leftJoin('order_items as export_items', 'export_items.order_id', '=', 'orders.id')
+                            ->leftJoin('customers as export_customers', 'export_customers.id', '=', 'orders.user_id')
+                            ->select([
+                                'orders.*',
+                                'export_items.product_name as export_product_name',
+                                'export_items.product_id as export_product_id',
+                                'export_items.quantity as export_quantity',
+                                'export_items.price as export_unit_price',
+                                'export_items.total as export_line_total',
+                                'export_customers.first_name as export_customer_first_name',
+                                'export_customers.last_name as export_customer_last_name',
+                                'export_customers.email as export_customer_email',
+                                'export_customers.phone as export_customer_phone',
+                            ])
+                            // A joined `id` column makes the table's default sort ambiguous.
+                            ->reorder('orders.id', 'desc')
+                            ->orderBy('export_items.id');
+
+                        return response()->streamDownload(function () use ($query): void {
+                            $stream = fopen('php://output', 'w');
+                            fwrite($stream, "\xEF\xBB\xBF"); // UTF-8 BOM for Excel compatibility.
+
+                            fputcsv($stream, [
+                                'Order Number', 'Order Date', 'Order Status', 'Payment Method', 'Payment Status',
+                                'Customer First Name', 'Customer Last Name', 'Customer Email', 'Customer Phone',
+                                'Address', 'Address Line 2', 'City', 'District', 'State', 'Postal Code', 'Country',
+                                'Product ID', 'Product Name', 'Quantity', 'Unit Price', 'Product Line Total',
+                                'Order Subtotal', 'Discount', 'Shipping', 'Tax', 'Order Total', 'Coupon Code',
+                                'Tracking ID', 'Courier Partner',
+                            ]);
+
+                            $query->chunk(500, function ($orders) use ($stream): void {
+                                foreach ($orders as $order) {
+                                    $email = $order->email ?: $order->export_customer_email;
+                                    $phone = $order->customer_phone ?: $order->export_customer_phone;
+                                    $row = [
+                                        $order->order_number,
+                                        $order->created_at?->format('Y-m-d H:i:s'),
+                                        $order->status,
+                                        $order->payment_method,
+                                        $order->payment_status,
+                                        $order->export_customer_first_name ?: $order->first_name,
+                                        $order->export_customer_last_name ?: $order->last_name,
+                                        $email,
+                                        $phone,
+                                        $order->address,
+                                        $order->address_2,
+                                        $order->city,
+                                        $order->district,
+                                        $order->state,
+                                        $order->zip_code,
+                                        $order->country,
+                                        $order->export_product_id,
+                                        $order->export_product_name,
+                                        $order->export_quantity,
+                                        $order->export_unit_price,
+                                        $order->export_line_total,
+                                        $order->subtotal,
+                                        $order->discount_amount,
+                                        $order->shipping_amount,
+                                        $order->tax_amount,
+                                        $order->total_amount,
+                                        $order->coupon_code,
+                                        $order->tracking_id,
+                                        $order->courier_partner,
+                                    ];
+
+                                    // Prevent spreadsheet formula execution for user-supplied text values.
+                                    $row = array_map(static function ($value) {
+                                        if (is_string($value) && preg_match('/^[\\x00-\\x20]*[=+@-]/u', $value)) {
+                                            return "'" . $value;
+                                        }
+
+                                        return $value;
+                                    }, $row);
+
+                                    fputcsv($stream, $row);
+                                }
+                            });
+
+                            fclose($stream);
+                        }, 'orders-' . $startDate->format('Y-m-d') . '-to-' . $endDate->format('Y-m-d') . '.csv', [
+                            'Content-Type' => 'text/csv; charset=UTF-8',
+                        ]);
+                    }),
             ])
             ->filters([
                 Tables\Filters\Filter::make('razorpay_pending')
