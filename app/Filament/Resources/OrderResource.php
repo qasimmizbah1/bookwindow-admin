@@ -379,24 +379,24 @@ class OrderResource extends Resource
                                         ->schema([
                                             TextInput::make('first_name')
                                                 ->label('First Name')
-                                                ->readOnly()
+                                                ->disabled()
                                                 ->maxLength(100),
 
                                             TextInput::make('last_name')
                                                 ->label('Last Name')
-                                                ->readOnly()
+                                                ->disabled()
                                                 ->maxLength(100),
 
                                             TextInput::make('email')
                                                 ->label('Email')
                                                 ->email()
-                                                ->readOnly()
+                                                ->disabled()
                                                 ->maxLength(150),
 
                                             TextInput::make('customer_phone')
                                                 ->label('Phone Number / Mobile')
                                                 ->tel()
-                                                ->readOnly()
+                                                ->disabled()
                                                 ->placeholder('e.g. 9876543210')
                                                 ->maxLength(20),
                                         ]),
@@ -514,6 +514,10 @@ class OrderResource extends Resource
                                         ->content(function ($record) {
                                             return $record->order_number ?? 'N/A';
                                         }),
+
+                                    Placeholder::make('order_placed_at')
+                                        ->label('Order Date & Time')
+                                        ->content(fn ($record) => $record?->created_at?->format('d M Y, h:i A') ?? 'N/A'),
                                     
                                     Select::make('status')
                                         ->label('Order Status')
