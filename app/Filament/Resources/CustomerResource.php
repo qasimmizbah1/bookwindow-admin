@@ -40,7 +40,7 @@ class CustomerResource extends Resource
 
     public static function getNavigationBadge(): ?string
     {
-        return static::getModel()::count();
+        return null;
     }
 
     public $file;

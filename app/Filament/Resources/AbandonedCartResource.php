@@ -45,8 +45,7 @@ class AbandonedCartResource extends Resource
 
     public static function getNavigationBadge(): ?string
     {
-        $count = static::getModel()::where('status', 'abandoned')->count();
-        return $count > 0 ? (string) $count : null;
+        return null;
     }
 
     public static function getNavigationBadgeColor(): ?string
@@ -60,6 +59,20 @@ class AbandonedCartResource extends Resource
         return parent::getEloquentQuery()
             ->has('items')
             ->whereIn('status', ['abandoned', 'recovered', 'expired'])
+            ->where(function (Builder $query) {
+                $query->where(function (Builder $cartQuery) {
+                    $cartQuery
+                        ->whereRaw("TRIM(COALESCE(customer_phone, '')) <> ''")
+                        ->orWhereRaw("TRIM(COALESCE(customer_email, '')) <> ''");
+                })
+                    ->orWhereHas('customer', function (Builder $customerQuery) {
+                        $customerQuery->where(function (Builder $contactQuery) {
+                            $contactQuery
+                                ->whereRaw("TRIM(COALESCE(email, '')) <> ''")
+                                ->orWhereRaw("TRIM(COALESCE(phone, '')) <> ''");
+                        });
+                    });
+            })
             ->with(['items.product', 'customer', 'recoveredOrder'])
             ->latest('updated_at');
     }
@@ -237,16 +250,6 @@ class AbandonedCartResource extends Resource
                         'expired' => 'Expired',
                     ])
                     ->default('abandoned'),
-
-                Tables\Filters\Filter::make('has_contact')
-                    ->label('Contactable Only (Phone / Email)')
-                    ->query(function (Builder $query): Builder {
-                        return $query->where(function ($q) {
-                            $q->whereNotNull('customer_phone')
-                              ->orWhereNotNull('customer_email')
-                              ->orWhereNotNull('user_id');
-                        });
-                    }),
 
                 Tables\Filters\Filter::make('not_reminded')
                     ->label('Reminders Not Yet Sent')
