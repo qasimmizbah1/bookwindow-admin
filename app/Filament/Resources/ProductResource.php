@@ -24,10 +24,11 @@ use App\Models\Vendor;
 class ProductResource extends Resource
 {
     protected static ?string $model = Product::class;
-    protected static ?string $navigationGroup = "Shop";
+    protected static ?string $navigationGroup = "Catalogue";
     protected static ?string $navigationIcon = 'heroicon-o-book-open';
     protected static ?string $recordTitleAttribute = "name";
     protected static ?string $navigationLabel = 'Products';
+    protected static ?int $navigationSort = 1;
 
     // Access control: Admin, Vendor, or Team with 'products' permission
     public static function canViewAny(): bool

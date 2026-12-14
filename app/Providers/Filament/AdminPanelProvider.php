@@ -44,9 +44,11 @@ class AdminPanelProvider extends PanelProvider
             ->font(family:'Poppins')
             ->navigationGroups([
                 NavigationGroup::make('Shop'),
+                NavigationGroup::make('Catalogue'),
+                NavigationGroup::make('Reports'),
+                NavigationGroup::make('Menu'),
                 NavigationGroup::make('Shipping'),
                 NavigationGroup::make('Payments'),
-                NavigationGroup::make('Reports'),
                 NavigationGroup::make('Settings'),
                 NavigationGroup::make('User Management'),
                 // NavigationGroup::make('Locations'),

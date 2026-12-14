@@ -24,7 +24,7 @@ class ProductionResource extends Resource
 {
     protected static ?string $model = Production::class;
 
-    protected static ?string $navigationGroup = "Shop";
+    protected static ?string $navigationGroup = "Catalogue";
 
     protected static ?string $navigationIcon = 'heroicon-o-bolt';
 
@@ -34,6 +34,8 @@ class ProductionResource extends Resource
     }
 
     protected static ?string $navigationLabel = 'Publication';
+
+    protected static ?int $navigationSort = 3;
 
     public static function getNavigationBadge(): ?string
     {

@@ -7,6 +7,8 @@ use App\Filament\Resources\OrderResource\RelationManagers;
 use App\Models\Order;
 use App\Models\Product;
 use App\Models\OrderItem;
+use App\Models\ShippingMethod;
+use App\Services\ShippingCalculationService;
 use Filament\Forms;
 use Filament\Forms\Components\MarkdownEditor;
 use Filament\Forms\Components\Repeater;
@@ -40,7 +42,7 @@ class OrderResource extends Resource
 
     protected static ?string $navigationIcon = 'heroicon-o-shopping-bag';
 
-    protected static ?int $navigationSort = 3;
+    protected static ?int $navigationSort = 1;
 
     protected static ?string $navigationGroup = "Shop";
 
@@ -53,10 +55,12 @@ class OrderResource extends Resource
         return $user->hasPermission('orders');
     }
 
-    // Disable the create action globally
+    // Manual orders are only created by admins and staff with order access.
     public static function canCreate(): bool
     {
-        return false;
+        $user = auth()->user();
+
+        return $user && ! $user->isVendor() && ($user->isAdmin() || $user->hasPermission('orders'));
     }
 
     // Show pending order count in navigation
@@ -103,6 +107,10 @@ class OrderResource extends Resource
 
         public static function form(Form $form): Form
     {
+        if ($form->getOperation() === 'create') {
+            return static::newOrderForm($form);
+        }
+
         return $form
             ->schema([
                 Grid::make(['default' => 1, 'lg' => 12])
@@ -515,6 +523,15 @@ class OrderResource extends Resource
                                             return $record->order_number ?? 'N/A';
                                         }),
 
+                                    Placeholder::make('order_type_display')
+                                        ->label('Order Type')
+                                        ->content(fn ($record) => ($record?->order_type ?? 'online_order') === 'custom_order' ? 'Custom Order' : 'Online Order'),
+
+                                    Placeholder::make('payment_reference_display')
+                                        ->label('Payment Reference')
+                                        ->content(fn ($record) => $record?->payment_reference ?: 'N/A')
+                                        ->visible(fn ($record) => filled($record?->payment_reference)),
+
                                     Placeholder::make('order_placed_at')
                                         ->label('Order Date & Time')
                                         ->content(fn ($record) => $record?->created_at?->format('d M Y, h:i A') ?? 'N/A'),
@@ -594,7 +611,11 @@ class OrderResource extends Resource
                                             $methods = [
                                                 "cod"=>"Cash on Delivery",
                                                 "card"=>"Credit Card",
-                                                "razorpay"=>"Razorpay"
+                                                "razorpay"=>"Razorpay",
+                                                "upi"=>"UPI",
+                                                "bank_transfer"=>"Bank Transfer",
+                                                "cash"=>"Cash",
+                                                "other"=>"Other",
                                             ];
                                             return $methods[$record->payment_method] ?? $record->payment_method ?? 'N/A';
                                         }),
@@ -656,6 +677,153 @@ class OrderResource extends Resource
             ]);
     }
 
+    private static function newOrderForm(Form $form): Form
+    {
+        return $form->schema([
+            Section::make('Customer Details')
+                ->schema([
+                    Grid::make(2)->schema([
+                        TextInput::make('first_name')->label('First Name')->required()->maxLength(100),
+                        TextInput::make('last_name')->label('Last Name')->maxLength(100),
+                        TextInput::make('email')->label('Email')->email()->maxLength(150),
+                        TextInput::make('customer_phone')->label('Phone / Mobile')->tel()->required()->maxLength(20),
+                        TextInput::make('address')->label('Address')->required()->columnSpanFull(),
+                        TextInput::make('address_2')->label('Address Line 2')->columnSpanFull(),
+                        TextInput::make('city')->label('City')->required(),
+                        TextInput::make('district')->label('District'),
+                        TextInput::make('state')->label('State')->required(),
+                        TextInput::make('zip_code')->label('PIN Code')->required()->maxLength(10),
+                    ]),
+                ]),
+
+            Section::make('Products')
+                ->schema([
+                    Repeater::make('items')
+                        ->label('Order Items')
+                        ->schema([
+                            Select::make('product_id')
+                                ->label('Product')
+                                ->searchable()
+                                ->getSearchResultsUsing(fn (string $search): array => Product::query()
+                                    ->where('name', 'like', "%{$search}%")
+                                    ->where('quantity', '>', 0)
+                                    ->orderBy('name')
+                                    ->limit(50)
+                                    ->get(['id', 'name', 'quantity'])
+                                    ->mapWithKeys(fn (Product $product) => [$product->id => "{$product->name} (Stock: {$product->quantity})"])
+                                    ->all())
+                                ->getOptionLabelUsing(fn ($value): ?string => Product::find($value)?->name)
+                                ->required()
+                                ->live(),
+                            TextInput::make('quantity')
+                                ->label('Quantity')
+                                ->numeric()
+                                ->integer()
+                                ->minValue(1)
+                                ->default(1)
+                                ->required()
+                                ->live(),
+                            Placeholder::make('unit_price_preview')
+                                ->label('Unit Price')
+                                ->content(fn (Forms\Get $get) => $get('product_id')
+                                    ? format_currency((float) (Product::find($get('product_id'))?->price ?? 0), 2)
+                                    : 'Select a product'),
+                        ])
+                        ->columns(3)
+                        ->defaultItems(1)
+                        ->minItems(1)
+                        ->addActionLabel('Add Product')
+                        ->reorderable(false),
+                ]),
+
+            Section::make('Payment')
+                ->schema([
+                    Grid::make(2)->schema([
+                        Select::make('payment_choice')
+                            ->label('Payment Status')
+                            ->options([
+                                'cod' => 'Cash on Delivery (COD)',
+                                'received' => 'Payment Already Received',
+                            ])
+                            ->helperText('Choose Payment Already Received only after confirming the payment.')
+                            ->required()
+                            ->live(),
+                        Select::make('received_payment_method')
+                            ->label('Payment Method Received')
+                            ->options([
+                                'upi' => 'UPI',
+                                'razorpay' => 'Razorpay',
+                                'bank_transfer' => 'Bank Transfer',
+                                'cash' => 'Cash',
+                                'other' => 'Other',
+                            ])
+                            ->visible(fn (Forms\Get $get) => $get('payment_choice') === 'received')
+                            ->required(fn (Forms\Get $get) => $get('payment_choice') === 'received'),
+                        TextInput::make('payment_reference')
+                            ->label('Payment Reference / Transaction ID')
+                            ->maxLength(255)
+                            ->visible(fn (Forms\Get $get) => $get('payment_choice') === 'received')
+                            ->columnSpanFull(),
+                    ]),
+                    Placeholder::make('charge_preview')
+                        ->label('Order Total Preview')
+                        ->content(function (Forms\Get $get) {
+                            $subtotal = 0.0;
+                            $totalQuantity = 0;
+                            $totalWeight = 0.0;
+                            $hasVendorItems = false;
+
+                            foreach (($get('items') ?? []) as $item) {
+                                $product = Product::find($item['product_id'] ?? null);
+                                $quantity = max(0, (int) ($item['quantity'] ?? 0));
+                                if (! $product || $quantity < 1) {
+                                    continue;
+                                }
+
+                                $subtotal += (float) $product->price * $quantity;
+                                $totalQuantity += $quantity;
+                                $totalWeight += (float) ($product->weight ?? 0) * $quantity;
+                                $hasVendorItems = $hasVendorItems || (bool) $product->vendor_id;
+                            }
+
+                            $shippingMethod = ShippingMethod::query()
+                                ->where('is_active', true)
+                                ->where(function (Builder $query) {
+                                    $query->where('code', 'standard')
+                                        ->orWhere('name', 'like', '%Standard%');
+                                })
+                                ->orderBy('sort_order')
+                                ->first();
+                            $shippingRate = $shippingMethod ? (float) $shippingMethod->price : 49.0;
+                            $shipping = $shippingRate > 0 ? $shippingRate * $totalQuantity : 0.0;
+                            $codFee = 0.0;
+                            $codStatus = 'Not applicable';
+
+                            if ($get('payment_choice') === 'cod') {
+                                $codResult = app(ShippingCalculationService::class)
+                                    ->calculate($subtotal, $totalWeight, 'cod', null, $hasVendorItems);
+                                $codFee = (float) $codResult['cod_amount'];
+                                $codStatus = $codResult['is_cod_allowed']
+                                    ? format_currency($codFee, 2)
+                                    : 'Unavailable: ' . $codResult['cod_rejection_reason'];
+                            }
+
+                            $total = $subtotal + $shipping + $codFee;
+
+                            return new \Illuminate\Support\HtmlString(
+                                '<div class="space-y-1 text-sm">' .
+                                '<div>Items subtotal: <strong>' . e(format_currency($subtotal, 2)) . '</strong></div>' .
+                                '<div>Standard shipping: <strong>' . e(format_currency($shipping, 2)) . '</strong></div>' .
+                                '<div>COD fee: <strong>' . e($codStatus) . '</strong></div>' .
+                                '<div class="border-t pt-2 mt-2">Total: <strong>' . e(format_currency($total, 2)) . '</strong></div>' .
+                                '</div>'
+                            );
+                        })
+                        ->columnSpanFull(),
+                ]),
+        ])->columns(1);
+    }
+
     public static function table(Table $table): Table
     {
         return $table
@@ -663,6 +831,17 @@ class OrderResource extends Resource
                 Tables\Columns\TextColumn::make('id')
                     ->label('Order #')
                     ->sortable(),
+
+                Tables\Columns\TextColumn::make('order_type')
+                    ->label('Type')
+                    ->badge()
+                    ->formatStateUsing(fn ($state) => $state === 'custom_order' ? 'Custom Order' : 'Online Order')
+                    ->colors([
+                        'warning' => 'custom_order',
+                        'info' => 'online_order',
+                    ])
+                    ->sortable()
+                    ->toggleable(),
                 
                 // Tables\Columns\TextColumn::make('order_number')
                 //     ->label('Order ID')
@@ -818,10 +997,19 @@ class OrderResource extends Resource
                 
                 Tables\Columns\TextColumn::make('payment_method')
                     ->label('Payment')
+                    ->formatStateUsing(fn ($state) => match ($state) {
+                        'cod' => 'Cash on Delivery',
+                        'razorpay' => 'Razorpay',
+                        'upi' => 'UPI',
+                        'bank_transfer' => 'Bank Transfer',
+                        'cash' => 'Cash',
+                        'other' => 'Other',
+                        default => ucfirst((string) $state),
+                    })
                     ->badge()
                     ->colors([
                         'success' => 'cod',
-                        'primary' => 'card',
+                        'primary' => ['card', 'upi', 'bank_transfer', 'cash', 'other'],
                         'warning' => 'razorpay',
                     ]),
                 
@@ -1142,6 +1330,10 @@ class OrderResource extends Resource
                         "cod"=>"Cash on Delivery",
                         "card"=>"Credit Card",
                         "razorpay"=>"Razorpay",
+                        "upi"=>"UPI",
+                        "bank_transfer"=>"Bank Transfer",
+                        "cash"=>"Cash",
+                        "other"=>"Other",
                     ]),
                 
                 Tables\Filters\Filter::make('created_at')
