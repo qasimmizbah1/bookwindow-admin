@@ -926,16 +926,16 @@ class OrderResource extends Resource
                     ->sortable()
                     ->searchable()
                     ->badge()
-                    ->colors([
-                        'gray' => 'new',
-                        'warning' => 'pending',
-                        'info' => 'processing',
-                        'primary' => 'order_shipped',
-                        'success' => 'completed',
-                        'danger' => 'declined',
-                        'danger' => ['cancelled', 'payment_cancelled'],
-                        'purple' => 'refunded',
-                    ])
+                    ->color(fn ($state): string => match ((string) $state) {
+                        'new' => 'gray',
+                        'pending' => 'warning',
+                        'processing' => 'info',
+                        'order_shipped' => 'primary',
+                        'completed' => 'success',
+                        'declined', 'cancelled', 'payment_cancelled' => 'danger',
+                        'refunded' => 'purple',
+                        default => 'gray',
+                    })
                     ->icons([
                         'heroicon-o-clock' => 'new',
                         'heroicon-o-exclamation-circle' => 'pending',
