@@ -933,7 +933,7 @@ class OrderResource extends Resource
                         'primary' => 'order_shipped',
                         'success' => 'completed',
                         'danger' => 'declined',
-                        'danger' => 'cancelled',
+                        'danger' => ['cancelled', 'payment_cancelled'],
                         'purple' => 'refunded',
                     ])
                     ->icons([
@@ -943,7 +943,7 @@ class OrderResource extends Resource
                         'heroicon-o-truck' => 'order_shipped',
                         'heroicon-o-check-circle' => 'completed',
                         'heroicon-o-x-circle' => 'declined',
-                        'heroicon-o-x-mark' => 'cancelled',
+                        'heroicon-o-x-mark' => ['cancelled', 'payment_cancelled'],
                         'heroicon-o-arrow-uturn-left' => 'refunded',
                     ])
                     ->description(function ($record) {
