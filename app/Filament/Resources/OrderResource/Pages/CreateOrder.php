@@ -6,11 +6,13 @@ use App\Filament\Resources\OrderResource;
 use App\Models\Order;
 use App\Models\Product;
 use App\Models\ShippingMethod;
+use App\Services\RazorpayService;
 use App\Services\ShippingCalculationService;
 use App\Services\StockService;
 use Filament\Resources\Pages\CreateRecord;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
@@ -163,6 +165,18 @@ class CreateOrder extends CreateRecord
             }
 
             app(StockService::class)->deductForOrder($order);
+
+            DB::afterCommit(function () use ($order): void {
+                try {
+                    $savedOrder = Order::find($order->id);
+
+                    if ($savedOrder) {
+                        app(RazorpayService::class)->sendOrderEmailsSafely($savedOrder);
+                    }
+                } catch (\Throwable $exception) {
+                    Log::error("Custom order email dispatch failed for #{$order->order_number}: {$exception->getMessage()}");
+                }
+            });
 
             return $order->refresh();
         });
