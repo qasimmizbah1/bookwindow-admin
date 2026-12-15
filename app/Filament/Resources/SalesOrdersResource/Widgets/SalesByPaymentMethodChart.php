@@ -2,126 +2,116 @@
 
 namespace App\Filament\Resources\SalesOrdersResource\Widgets;
 
-use App\Models\Order;
+use App\Filament\Resources\SalesAnalyticsResource\Widgets\Concerns\ResolvesAnalyticsFilters;
 use Filament\Widgets\ChartWidget;
-use Flowframe\Trend\Trend;
-use Flowframe\Trend\TrendValue;
-use Illuminate\Support\Facades\Session;
+use Illuminate\Contracts\Support\Htmlable;
 
 class SalesByPaymentMethodChart extends ChartWidget
 {
-    protected static ?string $heading = 'Sales by Payment Method';
-    
-    protected static ?int $sort = 1;
+    use ResolvesAnalyticsFilters;
 
-    protected int | string | array $columnSpan = 'full';
+    protected static ?string $heading = 'Sales & Cancellations by Payment Method';
 
-    public ?string $filter = 'all';
+    protected static ?string $maxHeight = '320px';
 
-    public function mount(): void
+    protected int | string | array $columnSpan = [
+        'default' => 'full',
+        'lg' => 2,
+    ];
+
+    public function getDescription(): string | Htmlable | null
     {
-        $this->filter = Session::get('payment_method_filter', 'all');
+        $ctx = $this->resolveAnalyticsContext();
+        $series = $ctx['service']->getPaymentMethodTimeSeries(
+            $ctx['primary']['start'],
+            $ctx['primary']['end'],
+            $ctx['filters']
+        );
+
+        return $series['date_label'] . ' • Valid vs Cancelled/Failed (₹)';
     }
 
     protected function getData(): array
     {
-        $activeFilter = $this->filter ?? 'all';
-        
-        if ($activeFilter === 'all') {
-            // Show both payment methods as separate lines
-            $codData = Trend::query(Order::validForReports()->where('payment_method', 'cod'))
-                ->between(
-                    start: now()->subMonth(),
-                    end: now(),
-                )
-                ->perDay()
-                ->sum('total_amount');
-            
-            $razorpayData = Trend::query(Order::validForReports()->where('payment_method', 'razorpay'))
-                ->between(
-                    start: now()->subMonth(),
-                    end: now(),
-                )
-                ->perDay()
-                ->sum('total_amount');
-            
-            return [
-                'datasets' => [
-                    [
-                        'label' => 'COD',
-                        'data' => $codData->map(fn (TrendValue $value) => $value->aggregate),
-                        'backgroundColor' => '#f59e0b', // Orange for COD
-                        'borderColor' => '#f59e0b',
-                        'fill' => false,
-                    ],
-                    [
-                        'label' => 'Razor Pay',
-                        'data' => $razorpayData->map(fn (TrendValue $value) => $value->aggregate),
-                        'backgroundColor' => '#3b82f6', // Blue for Razor Pay
-                        'borderColor' => '#3b82f6',
-                        'fill' => false,
-                    ],
-                ],
-                'labels' => $codData->map(fn (TrendValue $value) => $value->date),
-            ];
-        } else {
-            // Show single payment method
-            $query = Order::validForReports()->where('payment_method', $activeFilter);
-            
-            $data = Trend::query($query)
-                ->between(
-                    start: now()->subMonth(),
-                    end: now(),
-                )
-                ->perDay()
-                ->sum('total_amount');
-            
-            return [
-                'datasets' => [
-                    [
-                        'label' => ucfirst(str_replace('_', ' ', $activeFilter)),
-                        'data' => $data->map(fn (TrendValue $value) => $value->aggregate),
-                        'backgroundColor' => $activeFilter === 'cod' ? '#f59e0b' : '#3b82f6',
-                        'borderColor' => $activeFilter === 'cod' ? '#f59e0b' : '#3b82f6',
-                        'fill' => false,
-                    ],
-                ],
-                'labels' => $data->map(fn (TrendValue $value) => $value->date),
+        $ctx = $this->resolveAnalyticsContext();
+        $series = $ctx['service']->getPaymentMethodTimeSeries(
+            $ctx['primary']['start'],
+            $ctx['primary']['end'],
+            $ctx['filters']
+        );
+
+        $paymentFilter = $this->tableFilters['payment_method']['value'] ?? 'all';
+        $orderScope = $this->tableFilters['order_scope']['value'] ?? 'all';
+
+        $showCod = in_array($paymentFilter, ['all', '', null, 'cod'], true);
+        $showRazorpay = in_array($paymentFilter, ['all', '', null, 'razorpay'], true);
+        $showValid = in_array($orderScope, ['all', '', null, 'valid'], true);
+        $showCancelled = in_array($orderScope, ['all', '', null, 'cancelled'], true);
+
+        $datasets = [];
+
+        if ($showCod && $showValid) {
+            $datasets[] = [
+                'label' => 'COD (Valid)',
+                'data' => $series['cod_valid'],
+                'backgroundColor' => '#f59e0b',
+                'borderColor' => '#f59e0b',
+                'fill' => false,
+                'tension' => 0.25,
             ];
         }
+
+        if ($showRazorpay && $showValid) {
+            $datasets[] = [
+                'label' => 'Razor Pay (Paid)',
+                'data' => $series['razorpay_valid'],
+                'backgroundColor' => '#3b82f6',
+                'borderColor' => '#3b82f6',
+                'fill' => false,
+                'tension' => 0.25,
+            ];
+        }
+
+        if ($showCod && $showCancelled) {
+            $datasets[] = [
+                'label' => 'COD (Cancelled)',
+                'data' => $series['cod_cancelled'],
+                'backgroundColor' => '#f43f5e',
+                'borderColor' => '#f43f5e',
+                'borderDash' => [5, 4],
+                'fill' => false,
+                'tension' => 0.25,
+            ];
+        }
+
+        if ($showRazorpay && $showCancelled) {
+            $datasets[] = [
+                'label' => 'Razor Pay (Cancelled / Unpaid)',
+                'data' => $series['razorpay_cancelled'],
+                'backgroundColor' => '#a855f7',
+                'borderColor' => '#a855f7',
+                'borderDash' => [5, 4],
+                'fill' => false,
+                'tension' => 0.25,
+            ];
+        }
+
+        return [
+            'datasets' => $datasets,
+            'labels' => $series['labels'],
+        ];
     }
 
     protected function getType(): string
     {
         return 'line';
     }
-    
-    protected function getFilters(): ?array
-    {
-        return [
-            'all' => 'All',
-            'cod' => 'COD',
-            'razorpay' => 'Razor Pay',
-        ];
-    }
-
-    public function updatedFilter(): void
-    {
-        // Store the filter value in session when it changes
-        Session::put('payment_method_filter', $this->filter);
-        
-        // Refresh the page to apply the filter to both chart and table
-        $this->redirect(request()->header('Referer'));
-    }
 
     protected function getOptions(): array
     {
         return [
-            'animation' => [
-                'duration' => 1500,
-                'easing' => 'easeOutQuart',
-            ],
             'responsive' => true,
+            'maintainAspectRatio' => false,
             'interaction' => [
                 'intersect' => false,
                 'mode' => 'index',
@@ -129,15 +119,6 @@ class SalesByPaymentMethodChart extends ChartWidget
             'scales' => [
                 'y' => [
                     'beginAtZero' => true,
-                    'grid' => [
-                        'drawOnChartArea' => true,
-                    ],
-                ],
-                'x' => [
-                    'beginAtZero' => true,
-                    'grid' => [
-                        'drawOnChartArea' => true,
-                    ],
                 ],
             ],
         ];

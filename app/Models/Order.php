@@ -70,7 +70,7 @@ class Order extends Model
         return $query
             ->where(function (Builder $q) use ($table) {
                 $q->whereNull("{$table}.status")
-                    ->orWhereNotIn("{$table}.status", ['cancelled', 'declined', 'refunded']);
+                    ->orWhereNotIn("{$table}.status", ['cancelled', 'declined', 'refunded', 'payment_cancelled']);
             })
             ->where(function (Builder $q) use ($table) {
                 $q->where("{$table}.payment_method", '!=', 'razorpay')

@@ -2,60 +2,76 @@
 
 namespace App\Filament\Resources\SalesTopSellingProductsResource\Widgets;
 
-use App\Models\Order;
+use App\Filament\Resources\SalesAnalyticsResource\Widgets\Concerns\ResolvesAnalyticsFilters;
 use App\Models\OrderItem;
 use Filament\Widgets\ChartWidget;
+use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Session;
 use Illuminate\Support\Str;
 
 class TopSellingProductsChart extends ChartWidget
 {
+    use ResolvesAnalyticsFilters;
+
     protected static ?string $heading = 'Top Selling Products Trend';
+
     protected static ?int $sort = 1;
+
     protected int | string | array $columnSpan = 'full';
 
-    public ?string $filter = 'year';
-    public ?int $productLimit = 10; // Number of top products to show
+    public ?int $productLimit = 10;
 
-    public function mount(): void
+    public function getDescription(): string | Htmlable | null
     {
-        $this->filter = Session::get('top_selling_filter', 'year');
+        $ctx = $this->resolveAnalyticsContext();
+        $scope = $this->tableFilters['order_scope']['value'] ?? 'valid';
+        $scopeLabel = match ($scope) {
+            'completed' => 'Completed Only',
+            'all' => 'All Orders (Incl. Cancelled)',
+            'cancelled' => 'Cancelled / Failed Only',
+            default => 'Valid Orders (Incl. Pending)',
+        };
+
+        return $ctx['primary']['label'] . ' • ' . $scopeLabel;
     }
 
     protected function getData(): array
     {
-        $data = OrderItem::query()
+        $ctx = $this->resolveAnalyticsContext();
+        $service = $ctx['service'];
+        $primary = $ctx['primary'];
+        $scope = $this->tableFilters['order_scope']['value'] ?? 'valid';
+
+        $query = OrderItem::query()
             ->select([
-                'order_items.product_id',
-                'order_items.product_name', // Using product_name from order_items to avoid GROUP BY issues
+                'products.id as product_id',
+                'products.name as product_name',
                 DB::raw('SUM(order_items.quantity * order_items.price) as total_revenue'),
                 DB::raw('SUM(order_items.quantity) as total_quantity'),
                 DB::raw('COUNT(DISTINCT order_items.order_id) as total_orders'),
             ])
+            ->join('products', 'order_items.product_id', '=', 'products.id')
             ->join('orders', 'order_items.order_id', '=', 'orders.id')
-            ->whereNull('orders.deleted_at')
-            ->where(fn ($q) => Order::applyValidReportFilters($q, 'orders'))
-            ->when($this->filter, function ($query) {
-                return match ($this->filter) {
-                    'today' => $query->whereDate('orders.created_at', today()),
-                    'week' => $query->whereBetween('orders.created_at', [now()->startOfWeek(), now()->endOfWeek()]),
-                    'month' => $query->whereBetween('orders.created_at', [now()->startOfMonth(), now()->endOfMonth()]),
-                    'quarter' => $query->whereBetween('orders.created_at', [now()->startOfQuarter(), now()->endOfQuarter()]),
-                    'year' => $query->whereBetween('orders.created_at', [now()->startOfYear(), now()->endOfYear()]),
-                    default => $query,
-                };
-            })
-            ->groupBy('order_items.product_id', 'order_items.product_name') // Group by both fields from order_items
-            ->orderByDesc('total_orders') // Changed to order by total_orders instead of total_quantity
+            ->whereNull('orders.deleted_at');
+
+        $service->applyOrderScope($query, $scope, 'orders');
+
+        if ($primary['start'] && $primary['end']) {
+            $query->whereBetween('orders.created_at', [$primary['start'], $primary['end']]);
+        }
+
+        $data = $query
+            ->groupBy('products.id', 'products.name')
+            ->orderByDesc('total_orders')
             ->limit($this->productLimit)
+            ->toBase()
             ->get();
 
         return [
             'datasets' => [
                 [
                     'label' => 'Order Count',
-                    'data' => $data->map(fn ($item) => $item->total_orders),
+                    'data' => $data->map(fn ($item) => (int) $item->total_orders),
                     'backgroundColor' => '#3b82f6',
                     'borderColor' => '#3b82f6',
                     'borderWidth' => 2,
@@ -63,7 +79,7 @@ class TopSellingProductsChart extends ChartWidget
                 ],
                 [
                     'label' => 'Quantity Sold',
-                    'data' => $data->map(fn ($item) => $item->total_quantity),
+                    'data' => $data->map(fn ($item) => (int) $item->total_quantity),
                     'backgroundColor' => '#10b981',
                     'borderColor' => '#10b981',
                     'borderWidth' => 2,
@@ -71,7 +87,6 @@ class TopSellingProductsChart extends ChartWidget
                 ],
             ],
             'labels' => $data->map(fn ($item) => Str::limit($item->product_name ?: ('Product #' . $item->product_id), 25)),
-            'rawData' => $data,
         ];
     }
 
@@ -80,33 +95,9 @@ class TopSellingProductsChart extends ChartWidget
         return 'bar';
     }
 
-    protected function getFilters(): ?array
-    {
-        return [
-            'today' => 'Today',
-            'week' => 'This Week',
-            'month' => 'This Month',
-            'quarter' => 'This Quarter',
-            'year' => 'This Year',
-        ];
-    }
-
-    public function updatedFilter(): void
-    {
-        // Store the filter value in session when it changes
-        Session::put('top_selling_filter', $this->filter);
-        
-        // Refresh the page to apply the filter to both chart and table
-        $this->redirect(request()->header('Referer'));
-    }
-
     protected function getOptions(): array
     {
         return [
-            'animation' => [
-                'duration' => 1500,
-                'easing' => 'easeOutQuart',
-            ],
             'responsive' => true,
             'interaction' => [
                 'intersect' => false,

@@ -3,56 +3,55 @@
 namespace App\Filament\Resources\SalesAnalyticsResource\Widgets;
 
 use App\Models\Order;
+use App\Services\SalesAnalyticsService;
+use Carbon\Carbon;
 use Filament\Widgets\StatsOverviewWidget as BaseWidget;
 use Filament\Widgets\StatsOverviewWidget\Stat;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 
 class SalesOverview extends BaseWidget
 {
     protected function getStats(): array
     {
-        return [
-            Stat::make('Today Orders', Order::validForReports()->whereDate('created_at', today())->count())
-                ->description('Valid orders today')
-                ->descriptionIcon('heroicon-m-arrow-trending-up')
-                ->chart($this->getTodayOrderChartData())
-                ->color('success'),
+        $service = app(SalesAnalyticsService::class);
+        $cards = $service->getPeriodOverviewCards();
 
-            Stat::make('Weekly Orders', Order::validForReports()->whereBetween('created_at', [now()->startOfWeek(), now()->endOfWeek()])->count())
-                ->description('Valid orders this week')
-                ->descriptionIcon('heroicon-m-arrow-trending-up')
-                ->chart($this->getWeeklyOrderChartData())
-                ->color('info'),
+        $sparklines = Cache::remember('sales_analytics_overview_sparklines_v1', 60, function () use ($cards): array {
+            return [
+                'today' => $this->getTodayOrderChartData($cards['today']['start'], $cards['today']['end']),
+                'weekly' => $this->getWeeklyOrderChartData($cards['weekly']['start'], $cards['weekly']['end']),
+                'monthly' => $this->getMonthlyOrderChartData($cards['monthly']['start'], $cards['monthly']['end']),
+                'quarterly' => $this->getQuarterlyOrderChartData($cards['quarterly']['start'], $cards['quarterly']['end']),
+                'yearly' => $this->getYearlyOrderChartData($cards['yearly']['start'], $cards['yearly']['end']),
+            ];
+        });
 
-            Stat::make(
-                'Monthly Orders',
-                Order::validForReports()
-                    ->whereYear('created_at', now()->year)
-                    ->whereMonth('created_at', now()->month)
-                    ->count()
-            )
-                ->description('Valid orders this month')
-                ->descriptionIcon('heroicon-m-arrow-trending-up')
-                ->chart($this->getMonthlyOrderChartData())
-                ->color('warning'),
-
-            Stat::make('Quarterly Orders', Order::validForReports()->whereBetween('created_at', [now()->startOfQuarter(), now()->endOfQuarter()])->count())
-                ->description('Valid orders this quarter')
-                ->descriptionIcon('heroicon-m-arrow-trending-up')
-                ->color('danger'),
-
-            Stat::make('Yearly Orders', Order::validForReports()->whereYear('created_at', now()->year)->count())
-                ->description('Valid orders this year')
-                ->descriptionIcon('heroicon-m-arrow-trending-up')
-                ->chart($this->getYearlyOrderChartData())
-                ->color('primary'),
+        $colors = [
+            'today' => 'success',
+            'weekly' => 'info',
+            'monthly' => 'warning',
+            'quarterly' => 'danger',
+            'yearly' => 'primary',
         ];
+
+        $stats = [];
+
+        foreach ($cards as $key => $card) {
+            $stats[] = Stat::make($card['title'], number_format($card['orders_count']))
+                ->description($card['date_label'] . ' • ₹' . number_format($card['revenue'], 2))
+                ->descriptionIcon('heroicon-m-calendar-days')
+                ->chart($sparklines[$key] ?? [])
+                ->color($colors[$key] ?? 'primary');
+        }
+
+        return $stats;
     }
 
-    protected function getTodayOrderChartData(): array
+    protected function getTodayOrderChartData(Carbon $start, Carbon $end): array
     {
         $data = Order::validForReports()
-            ->whereDate('created_at', today())
+            ->whereBetween('created_at', [$start, $end])
             ->select(DB::raw('HOUR(created_at) as hour'), DB::raw('count(*) as count'))
             ->groupBy('hour')
             ->orderBy('hour')
@@ -62,10 +61,10 @@ class SalesOverview extends BaseWidget
         return array_values($data);
     }
 
-    protected function getWeeklyOrderChartData(): array
+    protected function getWeeklyOrderChartData(Carbon $start, Carbon $end): array
     {
         $data = Order::validForReports()
-            ->whereBetween('created_at', [now()->startOfWeek(), now()->endOfWeek()])
+            ->whereBetween('created_at', [$start, $end])
             ->select(DB::raw('DAYNAME(created_at) as day'), DB::raw('count(*) as count'))
             ->groupBy('day')
             ->pluck('count', 'day')
@@ -74,35 +73,53 @@ class SalesOverview extends BaseWidget
         $days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
         $result = [];
         foreach ($days as $day) {
-            $result[] = $data[$day] ?? 0;
+            $result[] = (int) ($data[$day] ?? 0);
         }
 
         return $result;
     }
 
-    protected function getMonthlyOrderChartData(): array
+    protected function getMonthlyOrderChartData(Carbon $start, Carbon $end): array
     {
         $data = Order::validForReports()
-            ->whereYear('created_at', now()->year)
-            ->whereMonth('created_at', now()->month)
+            ->whereBetween('created_at', [$start, $end])
             ->select(DB::raw('DAY(created_at) as day'), DB::raw('count(*) as count'))
             ->groupBy('day')
             ->pluck('count', 'day')
             ->toArray();
 
-        $daysInMonth = now()->daysInMonth;
+        $daysInMonth = $start->daysInMonth;
         $result = [];
         for ($day = 1; $day <= $daysInMonth; $day++) {
-            $result[] = $data[$day] ?? 0;
+            $result[] = (int) ($data[$day] ?? 0);
         }
 
         return $result;
     }
 
-    protected function getYearlyOrderChartData(): array
+    protected function getQuarterlyOrderChartData(Carbon $start, Carbon $end): array
     {
         $data = Order::validForReports()
-            ->whereYear('created_at', now()->year)
+            ->whereBetween('created_at', [$start, $end])
+            ->select(DB::raw('MONTH(created_at) as month_num'), DB::raw('count(*) as count'))
+            ->groupBy('month_num')
+            ->pluck('count', 'month_num')
+            ->toArray();
+
+        $result = [];
+        $cursor = $start->copy()->startOfMonth();
+        while ($cursor->lessThanOrEqualTo($end)) {
+            $result[] = (int) ($data[$cursor->month] ?? 0);
+            $cursor->addMonth();
+        }
+
+        return $result;
+    }
+
+    protected function getYearlyOrderChartData(Carbon $start, Carbon $end): array
+    {
+        $data = Order::validForReports()
+            ->whereBetween('created_at', [$start, $end])
             ->select(DB::raw('MONTHNAME(created_at) as month'), DB::raw('count(*) as count'))
             ->groupBy('month')
             ->pluck('count', 'month')
@@ -114,7 +131,7 @@ class SalesOverview extends BaseWidget
         ];
         $result = [];
         foreach ($months as $month) {
-            $result[] = $data[$month] ?? 0;
+            $result[] = (int) ($data[$month] ?? 0);
         }
 
         return $result;
