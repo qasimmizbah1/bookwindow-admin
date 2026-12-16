@@ -375,33 +375,35 @@ class PageAnalyticsService
     private function resolveRegion(?string $region, ?string $clientIp): string
     {
         $normalized = $this->normalizeRegion($region);
-        if ($normalized !== 'Unknown') {
+        $hasOnlyCountryCode = (bool) preg_match('/^[A-Z]{2}$/i', $normalized);
+
+        if ($normalized !== 'Unknown' && !$hasOnlyCountryCode) {
             return $normalized;
         }
 
         $ip = trim((string) $clientIp);
         if ($ip === '' || !filter_var($ip, FILTER_VALIDATE_IP)) {
-            return 'Unknown';
+            return $normalized;
         }
 
         if (in_array($ip, ['127.0.0.1', '::1'], true)) {
-            return 'Localhost (Dev)';
+            return $normalized !== 'Unknown' ? $normalized : 'Localhost (Dev)';
         }
 
         if (filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE) === false) {
-            return 'Local Network';
+            return $normalized !== 'Unknown' ? $normalized : 'Local Network';
         }
 
-        $cacheKey = 'page_analytics_geoip_' . md5($ip);
+        $cacheKey = 'page_analytics_geoip_v2_' . md5($ip);
         $cached = Cache::get($cacheKey);
         if (is_string($cached) && $cached !== '') {
-            return $cached;
+            return $cached !== 'Unknown' ? $cached : $normalized;
         }
 
         $resolved = $this->lookupIpLocation($ip);
         Cache::put($cacheKey, $resolved, $resolved === 'Unknown' ? now()->addHour() : now()->addDays(7));
 
-        return $resolved;
+        return $resolved !== 'Unknown' ? $resolved : $normalized;
     }
 
     private function lookupIpLocation(string $ip): string
@@ -416,7 +418,15 @@ class PageAnalyticsService
                 if (is_array($json) && ($json['success'] ?? false) === true) {
                     $country = trim((string) ($json['country'] ?? ''));
                     $regionName = trim((string) ($json['region'] ?? ''));
-                    $formatted = implode(' - ', array_filter([$country, $regionName]));
+                    $city = trim((string) ($json['city'] ?? ''));
+                    $parts = [];
+                    foreach ([$country, $regionName, $city] as $part) {
+                        if ($part !== '' && !in_array(strtolower($part), array_map('strtolower', $parts), true)) {
+                            $parts[] = $part;
+                        }
+                    }
+
+                    $formatted = implode(' - ', $parts);
                     if ($formatted !== '') {
                         return $this->normalizeRegion($formatted);
                     }

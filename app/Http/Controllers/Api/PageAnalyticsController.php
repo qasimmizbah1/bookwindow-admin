@@ -35,8 +35,8 @@ class PageAnalyticsController extends Controller
     private function resolveClientIp(Request $request): ?string
     {
         $candidates = [
-            $request->header('cf-connecting-ip'),
             $request->header('x-client-ip'),
+            $request->header('cf-connecting-ip'),
             $request->header('x-real-ip'),
             $request->header('x-forwarded-for') ? explode(',', (string) $request->header('x-forwarded-for'))[0] : null,
             $request->ip(),

@@ -230,7 +230,7 @@
                             <table class="w-full text-left text-sm">
                                 <thead>
                                     <tr class="border-b text-xs uppercase text-gray-500">
-                                        <th class="px-3 py-2">Country / State</th>
+                                        <th class="px-3 py-2">Country / State / City</th>
                                         <th class="px-3 py-2 text-right">Views</th>
                                         <th class="px-3 py-2 text-right">Share</th>
                                     </tr>

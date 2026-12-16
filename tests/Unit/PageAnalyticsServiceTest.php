@@ -63,28 +63,40 @@ class PageAnalyticsServiceTest extends TestCase
         $this->service->record('/', null, null, null, '8.8.8.8', 'Googlebot/2.1');
         $this->assertSame(0, $this->service->report(null, null)['totals']['page_views']);
 
-        // Public IP resolves via GeoIP and caches result
+        // Public IP resolves Country - State - City via GeoIP and caches result;
+        // bare 2-letter CDN country codes (like IN) are also enriched via GeoIP.
         Http::fake([
             'https://ipwho.is/103.21.58.1' => Http::response([
                 'success' => true,
                 'country' => 'India',
                 'region' => 'Rajasthan',
+                'city' => 'Jaipur',
             ], 200),
+            'https://ipwho.is/103.21.58.2' => Http::response([
+                'success' => true,
+                'country' => 'India',
+                'region' => 'Maharashtra',
+                'city' => 'Mumbai',
+            ], 200),
+            'https://ipwho.is/103.21.58.3' => Http::response(['success' => false], 500),
         ]);
 
         $this->service->record('/', 'https://chatgpt.com/', null, null, '103.21.58.1', 'Mozilla/5.0 Chrome/130');
         $this->service->record('/', 'https://chatgpt.com/', null, null, '103.21.58.1', 'Mozilla/5.0 Chrome/130');
-        $this->service->record('/product/upsc-polity?ref=1', 'https://chatgpt.com/', null, null, '103.21.58.1', 'Mozilla/5.0 Chrome/130');
-        $this->service->record('/category/ssc-books', null, 'instagram', null, '127.0.0.1', 'Mozilla/5.0 Chrome/130');
+        $this->service->record('/product/upsc-polity?ref=1', 'https://chatgpt.com/', null, 'IN', '103.21.58.2', 'Mozilla/5.0 Chrome/130');
+        $this->service->record('/category/ssc-books', null, 'instagram', 'IN', '103.21.58.3', 'Mozilla/5.0 Chrome/130');
+        $this->service->record('/cart', null, null, null, '127.0.0.1', 'Mozilla/5.0 Chrome/130');
 
-        Http::assertSentCount(1);
+        Http::assertSentCount(3);
 
         $fullReport = $this->service->report(null, null);
-        $this->assertSame(4, $fullReport['totals']['page_views']);
+        $this->assertSame(5, $fullReport['totals']['page_views']);
         $this->assertSame('Home Page', $fullReport['pages'][0]['pageTitle']);
         $this->assertSame('https://bookwindow.in/', $fullReport['pages'][0]['pageUrl']);
-        $this->assertSame('India - Rajasthan', $fullReport['regions'][0]['region']);
-        $this->assertSame('Localhost (Dev)', $fullReport['regions'][1]['region']);
+        $this->assertSame('India - Rajasthan - Jaipur', $fullReport['regions'][0]['region']);
+        $this->assertSame('India - Maharashtra - Mumbai', $fullReport['regions'][1]['region']);
+        $this->assertSame('IN', $fullReport['regions'][2]['region']);
+        $this->assertSame('Localhost (Dev)', $fullReport['regions'][3]['region']);
 
         // Page type filtering works
         $productOnly = $this->service->report(null, null, 'all', 'all', 'product');
@@ -92,10 +104,15 @@ class PageAnalyticsServiceTest extends TestCase
         $this->assertSame('Product: Upsc Polity', $productOnly['pages'][0]['pageTitle']);
         $this->assertSame('Product Page', $productOnly['page_types'][0]['label']);
 
-        // CSV Export includes UTF-8 BOM and report rows
-        $rawCsv = Excel::raw(new PageAnalyticsReportExport($fullReport, 'All Time'), ExcelWriter::CSV);
-        $this->assertSame('efbbbf', bin2hex(substr($rawCsv, 0, 3)));
-        $this->assertStringContainsString('Home Page', $rawCsv);
-        $this->assertStringContainsString('India - Rajasthan', $rawCsv);
+        // Section-specific CSV exports include UTF-8 BOM and isolated table data
+        $pagesCsv = Excel::raw(new PageAnalyticsReportExport($fullReport, 'All Time', 'pages'), ExcelWriter::CSV);
+        $this->assertSame('efbbbf', bin2hex(substr($pagesCsv, 0, 3)));
+        $this->assertStringContainsString('Home Page', $pagesCsv);
+        $this->assertStringNotContainsString('India - Rajasthan - Jaipur', $pagesCsv);
+
+        $regionsCsv = Excel::raw(new PageAnalyticsReportExport($fullReport, 'All Time', 'regions'), ExcelWriter::CSV);
+        $this->assertStringContainsString('Country / State / City', $regionsCsv);
+        $this->assertStringContainsString('India - Rajasthan - Jaipur', $regionsCsv);
+        $this->assertStringContainsString('India - Maharashtra - Mumbai', $regionsCsv);
     }
 }

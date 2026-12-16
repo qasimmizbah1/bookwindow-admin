@@ -28,7 +28,7 @@ class PageAnalyticsReportExport implements FromArray, WithHeadings
             'page_types' => ['Page Type', 'Views', 'Share (%)', 'Period'],
             'pages' => ['#', 'Page Title', 'Full URL', 'Page Path', 'Page Type', 'Views', 'Share (%)', 'Period'],
             'sources' => ['Traffic Source / Origin', 'Views', 'Share (%)', 'Period'],
-            'regions' => ['Country / State', 'Views', 'Share (%)', 'Period'],
+            'regions' => ['Country / State / City', 'Views', 'Share (%)', 'Period'],
             default => [
                 'Section',
                 'Title / Label',
