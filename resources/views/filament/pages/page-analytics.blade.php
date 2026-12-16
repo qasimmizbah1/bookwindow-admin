@@ -107,15 +107,15 @@
                         </x-slot>
                         <div class="space-y-3">
                             @forelse ($pageTypes as $pt)
-                                <div class="rounded-lg border border-gray-200 p-2.5 dark:border-white/10">
+                                <div class="rounded-lg border border-gray-200 px-3 py-2 dark:border-white/10">
                                     <div class="flex items-center justify-between text-xs">
-                                        <span class="font-medium text-gray-900 dark:text-white">{{ $pt['label'] }}</span>
-                                        <span class="font-semibold text-emerald-600 tabular-nums dark:text-emerald-400">
+                                        <span class="font-medium">{{ $pt['label'] }}</span>
+                                        <span class="font-semibold tabular-nums" style="color: #10b981;">
                                             {{ number_format((int) $pt['views']) }} ({{ number_format((float) $pt['share'], 1) }}%)
                                         </span>
                                     </div>
-                                    <div class="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-gray-100 dark:bg-white/10">
-                                        <div class="h-full bg-emerald-500" style="width: {{ min(100, (float) $pt['share']) }}%"></div>
+                                    <div class="mt-2 w-full overflow-hidden rounded-full bg-gray-100 dark:bg-white/10" style="height: 6px;">
+                                        <div class="rounded-full" style="width: {{ min(100, (float) $pt['share']) }}%; height: 6px; background-color: #10b981;"></div>
                                     </div>
                                 </div>
                             @empty
@@ -197,17 +197,17 @@
                             <table class="w-full text-left text-sm">
                                 <thead>
                                     <tr class="border-b text-xs uppercase text-gray-500">
-                                        <th class="px-3 py-2.5">Source</th>
-                                        <th class="px-3 py-2.5 text-right">Views</th>
-                                        <th class="px-3 py-2.5 text-right">Share</th>
+                                        <th class="px-3 py-2">Source</th>
+                                        <th class="px-3 py-2 text-right">Views</th>
+                                        <th class="px-3 py-2 text-right">Share</th>
                                     </tr>
                                 </thead>
                                 <tbody>
                                     @forelse ($sources as $row)
                                         <tr class="border-b last:border-0">
-                                            <td class="px-3 py-2.5 font-medium">{{ $row['sessionSource'] }}</td>
-                                            <td class="px-3 py-2.5 text-right tabular-nums">{{ number_format((int) $row['views']) }}</td>
-                                            <td class="px-3 py-2.5 text-right tabular-nums">{{ number_format((float) ($row['share'] ?? 0), 1) }}%</td>
+                                            <td class="px-3 py-2 font-medium">{{ $row['sessionSource'] }}</td>
+                                            <td class="px-3 py-2 text-right tabular-nums">{{ number_format((int) $row['views']) }}</td>
+                                            <td class="px-3 py-2 text-right tabular-nums">{{ number_format((float) ($row['share'] ?? 0), 1) }}%</td>
                                         </tr>
                                     @empty
                                         <tr><td colspan="3" class="px-3 py-6 text-center text-gray-500">No source data for this selection.</td></tr>
@@ -226,22 +226,21 @@
                                 Export CSV
                             </x-filament::button>
                         </x-slot>
-                        <p class="mb-3 text-xs text-gray-500">Country / State resolved from CDN headers or cached visitor IP lookup.</p>
                         <div class="overflow-x-auto">
                             <table class="w-full text-left text-sm">
                                 <thead>
                                     <tr class="border-b text-xs uppercase text-gray-500">
-                                        <th class="px-3 py-2.5">Country / State</th>
-                                        <th class="px-3 py-2.5 text-right">Views</th>
-                                        <th class="px-3 py-2.5 text-right">Share</th>
+                                        <th class="px-3 py-2">Country / State</th>
+                                        <th class="px-3 py-2 text-right">Views</th>
+                                        <th class="px-3 py-2 text-right">Share</th>
                                     </tr>
                                 </thead>
                                 <tbody>
                                     @forelse ($analytics['regions'] ?? [] as $row)
                                         <tr class="border-b last:border-0">
-                                            <td class="px-3 py-2.5 font-medium">{{ ($row['region'] ?? '') ?: 'Unknown' }}</td>
-                                            <td class="px-3 py-2.5 text-right tabular-nums">{{ number_format((int) ($row['views'] ?? 0)) }}</td>
-                                            <td class="px-3 py-2.5 text-right tabular-nums">{{ number_format((float) ($row['share'] ?? 0), 1) }}%</td>
+                                            <td class="px-3 py-2 font-medium">{{ ($row['region'] ?? '') ?: 'Unknown' }}</td>
+                                            <td class="px-3 py-2 text-right tabular-nums">{{ number_format((int) ($row['views'] ?? 0)) }}</td>
+                                            <td class="px-3 py-2 text-right tabular-nums">{{ number_format((float) ($row['share'] ?? 0), 1) }}%</td>
                                         </tr>
                                     @empty
                                         <tr><td colspan="3" class="px-3 py-6 text-center text-gray-500">No location data for this selection.</td></tr>
