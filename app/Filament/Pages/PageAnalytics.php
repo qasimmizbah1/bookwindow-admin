@@ -86,7 +86,7 @@ class PageAnalytics extends Page implements HasForms
                         ->afterStateUpdated(fn ($livewire) => $livewire->loadReports())
                         ->columnSpan(1),
                     Select::make('region')
-                        ->label('Estimated State / Region')
+                        ->label('Estimated Location')
                         ->options(fn (): array => collect($this->analytics['region_options'] ?? [])
                             ->mapWithKeys(fn (array $row): array => [($row['region'] ?? '') => (($row['region'] ?? '') ?: 'Unknown')])
                             ->prepend('All Locations', 'all')

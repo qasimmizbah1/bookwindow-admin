@@ -6,7 +6,7 @@
 
                 <div class="flex items-center justify-between gap-4">
                     <p class="text-sm text-gray-500">
-                        Anonymous page counts are stored in Bookwindow. Sources come from campaign tags or referrer; state is shown only when the hosting platform provides it.
+                        Anonymous page counts are stored in Bookwindow. Location uses hosting-provided country/state headers; state may be unavailable on some hosts.
                     </p>
                     <x-filament::button wire:click="refreshReports" wire:loading.attr="disabled" icon="heroicon-o-arrow-path" size="sm">
                         Refresh
@@ -97,13 +97,13 @@
                 </x-filament::section>
 
                 <x-filament::section>
-                    <x-slot name="heading">Estimated State / Region</x-slot>
-                    <p class="mb-3 text-xs text-gray-500">Location is approximate and may be unknown or inaccurate.</p>
+                    <x-slot name="heading">Estimated Location</x-slot>
+                    <p class="mb-3 text-xs text-gray-500">Location is approximate. State/region is shown when available; otherwise the country is used.</p>
                     <div class="overflow-x-auto">
                         <table class="w-full text-left text-sm">
                             <thead>
                                 <tr class="border-b text-xs uppercase text-gray-500">
-                                    <th class="px-3 py-3">State / Region</th>
+                                    <th class="px-3 py-3">Country / State</th>
                                     <th class="px-3 py-3 text-right">Page Views</th>
                                 </tr>
                             </thead>
