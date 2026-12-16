@@ -49,7 +49,7 @@ class PageAnalyticsService
     }
 
     /** @return array<string, mixed> */
-    public function report(?string $fromDate, ?string $toDate, string $source = 'all', string $region = 'all', string $pageType = 'all', int $pageLimit = 20): array
+    public function report(?string $fromDate, ?string $toDate, string $source = 'all', string $region = 'all', string $pageType = 'all', int $pageLimit = 20, int $regionLimit = 20): array
     {
         $base = DB::table('page_analytics_daily');
         if ($fromDate) {
@@ -139,20 +139,28 @@ class PageAnalyticsService
             })
             ->all();
 
-        $regions = (clone $base)
+        $regionsBase = clone $base;
+        $this->applyDetailedRegionFilter($regionsBase);
+
+        $resolvedRegionViews = (int) (clone $regionsBase)->sum('views');
+
+        $regionRows = (clone $regionsBase)
             ->select('region')
             ->selectRaw('SUM(views) as views')
             ->groupBy('region')
             ->orderByDesc('views')
-            ->limit(100)
-            ->get()
-            ->map(function ($row) use ($totalViews): array {
+            ->orderBy('region')
+            ->limit(max(1, $regionLimit))
+            ->get();
+
+        $regions = $regionRows
+            ->map(function ($row) use ($resolvedRegionViews): array {
                 $views = (int) $row->views;
 
                 return [
                     'region' => $row->region,
                     'views' => $views,
-                    'share' => $totalViews > 0 ? round(($views / $totalViews) * 100, 1) : 0.0,
+                    'share' => $resolvedRegionViews > 0 ? round(($views / $resolvedRegionViews) * 100, 1) : 0.0,
                 ];
             })
             ->all();
@@ -167,6 +175,7 @@ class PageAnalyticsService
         if ($source !== 'all') {
             $regionOptionsQuery->where('source', $source);
         }
+        $this->applyDetailedRegionFilter($regionOptionsQuery);
         $regionOptions = $regionOptionsQuery->select('region')->distinct()->orderBy('region')->get()
             ->map(fn ($row): array => ['region' => $row->region])->all();
 
@@ -437,6 +446,12 @@ class PageAnalyticsService
         }
 
         return 'Unknown';
+    }
+
+    private function applyDetailedRegionFilter($query): void
+    {
+        $query->where('region', 'like', '% - %')
+            ->whereNotIn('region', ['Unknown', 'Localhost (Dev)', 'Local Network']);
     }
 
     private function normalizeRegion(?string $region): string

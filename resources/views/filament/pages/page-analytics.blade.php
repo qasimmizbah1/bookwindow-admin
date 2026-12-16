@@ -187,15 +187,15 @@
             <x-filament::grid :default="1" :lg="2" class="gap-6">
                 <x-filament::grid.column :default="1" :lg="1">
                     <x-filament::section class="h-full">
-                        <x-slot name="heading">Traffic Sources</x-slot>
+                        <x-slot name="heading">Traffic Sources (Top 20)</x-slot>
                         <x-slot name="headerEnd">
                             <x-filament::button wire:click="exportSectionCsv('sources')" wire:loading.attr="disabled" color="success" icon="heroicon-o-arrow-down-tray" size="xs">
                                 Export CSV
                             </x-filament::button>
                         </x-slot>
-                        <div class="overflow-x-auto">
+                        <div class="overflow-x-auto overflow-y-auto" style="max-height: 340px;">
                             <table class="w-full text-left text-sm">
-                                <thead>
+                                <thead class="sticky top-0 bg-white dark:bg-gray-900">
                                     <tr class="border-b text-xs uppercase text-gray-500">
                                         <th class="px-3 py-2">Source</th>
                                         <th class="px-3 py-2 text-right">Views</th>
@@ -220,15 +220,15 @@
 
                 <x-filament::grid.column :default="1" :lg="1">
                     <x-filament::section class="h-full">
-                        <x-slot name="heading">Estimated Location</x-slot>
+                        <x-slot name="heading">Estimated Location (Top 20)</x-slot>
                         <x-slot name="headerEnd">
                             <x-filament::button wire:click="exportSectionCsv('regions')" wire:loading.attr="disabled" color="success" icon="heroicon-o-arrow-down-tray" size="xs">
                                 Export CSV
                             </x-filament::button>
                         </x-slot>
-                        <div class="overflow-x-auto">
+                        <div class="overflow-x-auto overflow-y-auto" style="max-height: 340px;">
                             <table class="w-full text-left text-sm">
-                                <thead>
+                                <thead class="sticky top-0 bg-white dark:bg-gray-900">
                                     <tr class="border-b text-xs uppercase text-gray-500">
                                         <th class="px-3 py-2">Country / State / City</th>
                                         <th class="px-3 py-2 text-right">Views</th>

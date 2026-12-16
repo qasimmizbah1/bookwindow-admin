@@ -201,6 +201,7 @@ class PageAnalytics extends Page implements HasForms
             $state['region'] ?? 'all',
             $state['page_type'] ?? 'all',
             $section === 'pages' || $section === 'all' ? 500 : 20,
+            $section === 'regions' || $section === 'all' ? 500 : 20,
         );
 
         $prefix = match ($section) {

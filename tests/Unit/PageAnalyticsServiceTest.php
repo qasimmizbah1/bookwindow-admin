@@ -93,10 +93,12 @@ class PageAnalyticsServiceTest extends TestCase
         $this->assertSame(5, $fullReport['totals']['page_views']);
         $this->assertSame('Home Page', $fullReport['pages'][0]['pageTitle']);
         $this->assertSame('https://bookwindow.in/', $fullReport['pages'][0]['pageUrl']);
+        $this->assertCount(2, $fullReport['regions']);
         $this->assertSame('India - Rajasthan - Jaipur', $fullReport['regions'][0]['region']);
+        $this->assertSame(66.7, $fullReport['regions'][0]['share']);
         $this->assertSame('India - Maharashtra - Mumbai', $fullReport['regions'][1]['region']);
-        $this->assertSame('IN', $fullReport['regions'][2]['region']);
-        $this->assertSame('Localhost (Dev)', $fullReport['regions'][3]['region']);
+        $this->assertSame(33.3, $fullReport['regions'][1]['share']);
+        $this->assertCount(2, $fullReport['region_options']);
 
         // Page type filtering works
         $productOnly = $this->service->report(null, null, 'all', 'all', 'product');
