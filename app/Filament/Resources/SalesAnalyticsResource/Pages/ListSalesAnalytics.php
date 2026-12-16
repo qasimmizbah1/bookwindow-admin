@@ -2,12 +2,10 @@
 
 namespace App\Filament\Resources\SalesAnalyticsResource\Pages;
 
-use App\Exports\SalesAnalyticsReportExport;
 use App\Filament\Resources\SalesAnalyticsResource;
 use App\Models\Order;
 use App\Services\SalesAnalyticsService;
 use Carbon\Carbon;
-use Filament\Actions;
 use Filament\Forms;
 use Filament\Pages\Concerns\ExposesTableToWidgets;
 use Filament\Resources\Pages\ListRecords;
@@ -18,7 +16,6 @@ use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Str;
 use Maatwebsite\Excel\Excel as ExcelWriter;
-use Maatwebsite\Excel\Facades\Excel;
 use pxlrbt\FilamentExcel\Actions\Tables\ExportAction;
 use pxlrbt\FilamentExcel\Actions\Tables\ExportBulkAction;
 use pxlrbt\FilamentExcel\Exports\ExcelExport;
@@ -446,89 +443,7 @@ class ListSalesAnalytics extends ListRecords
 
     protected function getHeaderActions(): array
     {
-        return [
-            Actions\Action::make('download_date_range_report')
-                ->label('Download Report (From – To)')
-                ->icon('heroicon-o-document-arrow-down')
-                ->color('primary')
-                ->modalHeading('Download Sales Analytics Report')
-                ->modalDescription('Select a From – To date range and format to download the report.')
-                ->form(function (): array {
-                    $activeRange = $this->getActiveDateRange();
-                    $defaultFrom = $activeRange['start']?->format('Y-m-d') ?? now()->startOfMonth()->format('Y-m-d');
-                    $defaultTo = $activeRange['end']?->format('Y-m-d') ?? now()->format('Y-m-d');
-
-                    return [
-                        Forms\Components\Grid::make(2)
-                            ->schema([
-                                Forms\Components\DatePicker::make('from_date')
-                                    ->label('From Date')
-                                    ->required()
-                                    ->native(false)
-                                    ->displayFormat('d M Y')
-                                    ->default($defaultFrom),
-                                Forms\Components\DatePicker::make('to_date')
-                                    ->label('To Date')
-                                    ->required()
-                                    ->native(false)
-                                    ->displayFormat('d M Y')
-                                    ->default($defaultTo),
-                            ]),
-                        Forms\Components\Grid::make(3)
-                            ->schema([
-                                Forms\Components\Select::make('order_scope')
-                                    ->label('Order Scope')
-                                    ->options([
-                                        'valid' => 'Valid Orders Only',
-                                        'cancelled' => 'Cancelled / Failed Only',
-                                        'all' => 'All Orders',
-                                    ])
-                                    ->default($this->tableFilters['order_scope']['value'] ?? 'valid')
-                                    ->required(),
-                                Forms\Components\Select::make('payment_method')
-                                    ->label('Payment Method')
-                                    ->options([
-                                        'all' => 'All Methods',
-                                        'cod' => 'COD',
-                                        'razorpay' => 'Razor Pay',
-                                    ])
-                                    ->default($this->tableFilters['payment_method']['value'] ?? 'all')
-                                    ->required(),
-                                Forms\Components\Select::make('format')
-                                    ->label('File Format')
-                                    ->options([
-                                        'csv' => 'CSV (.csv)',
-                                        'xlsx' => 'Excel (.xlsx)',
-                                    ])
-                                    ->default('csv')
-                                    ->required(),
-                            ]),
-                    ];
-                })
-                ->action(function (array $data) {
-                    $service = app(SalesAnalyticsService::class);
-                    $range = $service->resolveDateRange(null, $data['from_date'], $data['to_date']);
-                    $format = ($data['format'] ?? 'csv') === 'xlsx' ? 'xlsx' : 'csv';
-                    $writerType = $format === 'csv' ? ExcelWriter::CSV : ExcelWriter::XLSX;
-
-                    $filename = 'sales-analytics-'
-                        . ($range['start']?->format('Y-m-d') ?? 'all')
-                        . '-to-'
-                        . ($range['end']?->format('Y-m-d') ?? 'all')
-                        . '.' . $format;
-
-                    return Excel::download(
-                        new SalesAnalyticsReportExport(
-                            $range['start'],
-                            $range['end'],
-                            $data['order_scope'] ?? 'valid',
-                            ['payment_method' => $data['payment_method'] ?? 'all']
-                        ),
-                        $filename,
-                        $writerType
-                    );
-                }),
-        ];
+        return [];
     }
 
     protected function getHeaderWidgets(): array
