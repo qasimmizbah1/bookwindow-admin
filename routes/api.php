@@ -29,6 +29,7 @@ use App\Http\Controllers\Api\SitemapController;
 use App\Http\Controllers\Api\VendorRegistrationController;
 use App\Http\Controllers\Api\GlobalSettingController;
 use App\Http\Controllers\Api\ShippingSettingController;
+use App\Http\Controllers\Api\PageAnalyticsController;
 
 //Basic API
 
@@ -41,6 +42,7 @@ Route::get('/publications', [PublicationController::class, 'index']);
 Route::get('/publication/{slug}', [PublicationController::class, 'productsBySlug']);
 Route::get('/search', [ProductSearchController::class, 'search']);
 Route::get('menus/{menuName}', [MenuController::class, 'getMenuItems']);
+Route::post('/page-analytics/track', [PageAnalyticsController::class, 'track'])->middleware('throttle:600,1');
 
 
 //Debug for session

@@ -87,6 +87,7 @@ class UserResource extends Resource
                             'products' => 'Products Management',
                             'production' => 'Publication',
                             'sales_analytics' => 'Sales Analytics',
+                            'page_analytics' => 'Page Analytics',
                             'sales_by_product_category' => 'Sales by products and category',
                             'sales_forecast' => 'Sales Forecast',
                             'sales_orders' => 'Sales Order By Payment',
