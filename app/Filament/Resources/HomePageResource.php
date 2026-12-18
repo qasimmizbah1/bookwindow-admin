@@ -138,15 +138,15 @@ class HomePageResource extends Resource
                         Forms\Components\TextInput::make('mock_subtitle')
                                     ->label('Sub Title')
                                     ->required(),
-                        Forms\Components\Repeater::make('mock_test_category')
-                            ->label('Mock Test Categories (Drag & Drop to set order)')
+                        Forms\Components\Repeater::make('mock_test_products')
+                            ->label('Mock Test Products (Drag & Drop to set order)')
                             ->simple(
-                                Forms\Components\Select::make('category_id')
-                                    ->options(Category::pluck('name', 'id'))
+                                Forms\Components\Select::make('product_id')
+                                    ->options(Product::visibleToCustomers()->pluck('name', 'id'))
                                     ->searchable()
                                     ->required()
                             )
-                            ->addActionLabel('Add Category')
+                            ->addActionLabel('Add Mock Test Product')
                             ->reorderable()
                             ->columnSpanFull(),
                     ])->columns(1),

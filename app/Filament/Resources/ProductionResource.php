@@ -35,6 +35,10 @@ class ProductionResource extends Resource
 
     protected static ?string $navigationLabel = 'Publication';
 
+    protected static ?string $modelLabel = 'Publication';
+
+    protected static ?string $pluralModelLabel = 'Publications';
+
     protected static ?int $navigationSort = 3;
 
     public static function getNavigationBadge(): ?string
@@ -103,8 +107,7 @@ class ProductionResource extends Resource
                             ->label('Publication Logo')
                             ->image()
                             ->directory('publication')
-                            ->reorderable()
-                            ->required(),
+                            ->reorderable(),
                             Forms\Components\Toggle::make('is_visible'),
                             Forms\Components\MarkdownEditor::make('description'),
                             

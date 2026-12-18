@@ -19,6 +19,7 @@ class HomePage extends Model
         'popular_category'=>'array', 
         'mock_subtitle',
         'mock_test_category'=>'array',
+        'mock_test_products'=>'array',
         'hobby_subtitle',
         'hobby_category'=>'array',
         'publications_subtitle',

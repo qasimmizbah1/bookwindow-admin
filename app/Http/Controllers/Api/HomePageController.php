@@ -34,6 +34,30 @@ class HomePageController extends Controller
         return array_values(array_filter(array_map('intval', $raw), fn ($id) => $id > 0));
     }
 
+    /**
+     * Fetch visible products in the exact ID order configured on the home page.
+     */
+    private function fetchOrderedProducts(array $ids)
+    {
+        if (empty($ids)) {
+            return collect();
+        }
+
+        return Product::visibleToCustomers()
+            ->whereIn('id', $ids)
+            ->select([
+                'id', 'name', 'slug', 'sku', 'model', 'author',
+                'image', 'image_alt', 'gallery', 'description', 'mrp', 'price',
+                'book_language', 'quantity', 'production_id', 'created_at'
+            ])
+            ->with(['production:id,name,slug'])
+            ->orderByRaw('FIELD(id, ' . implode(',', $ids) . ')')
+            ->get()
+            ->each(function ($product) {
+                $product->description = Product::shortDescription($product->description);
+            });
+    }
+
     public function index()
     {
         $payload = Cache::remember('api_home_page_data', 300, function () {
@@ -53,29 +77,11 @@ class HomePageController extends Controller
 
             // 2. Best Seller Products (ordered)
             $bestSellerIds = $this->parseIds($homePage->best_sellers);
-            $bestSellers = !empty($bestSellerIds)
-                ? Product::visibleToCustomers()
-                    ->whereIn('id', $bestSellerIds)
-                    ->select([
-                        'id', 'name', 'slug', 'sku', 'model', 'author',
-                        'image', 'image_alt', 'gallery', 'description', 'mrp', 'price',
-                        'book_language', 'quantity', 'production_id', 'created_at'
-                    ])
-                    ->with(['production:id,name,slug'])
-                    ->orderByRaw('FIELD(id, ' . implode(',', $bestSellerIds) . ')')
-                    ->get()
-                    ->each(function ($product) {
-                        $product->description = Product::shortDescription($product->description);
-                    })
-                : collect();
+            $bestSellers = $this->fetchOrderedProducts($bestSellerIds);
 
-            // 3. Mock Test Categories (ordered)
-            $mockIds = $this->parseIds($homePage->mock_test_category);
-            $mockCategories = !empty($mockIds)
-                ? Category::whereIn('id', $mockIds)
-                    ->orderByRaw('FIELD(id, ' . implode(',', $mockIds) . ')')
-                    ->get(['id', 'cat_image', 'name', 'slug'])
-                : collect();
+            // 3. Mock Test Products (ordered)
+            $mockProductIds = $this->parseIds($homePage->mock_test_products);
+            $mockTestProducts = $this->fetchOrderedProducts($mockProductIds);
 
             // 4. Hobby Categories (ordered)
             $hobbyIds = $this->parseIds($homePage->hobby_category);
@@ -108,7 +114,7 @@ class HomePageController extends Controller
                 ],
                 'mock_test_section' => [
                     'mock_subtitle' => $homePage->mock_subtitle,
-                    'mock_test_category' => $mockCategories,
+                    'products' => $mockTestProducts,
                 ],
                 'hobby_section' => [
                     'hobby_subtitle' => $homePage->hobby_subtitle,

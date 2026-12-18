@@ -25,7 +25,7 @@ class PublicationController extends Controller
          if (!$production) {
         return response()->json([
             'status' => false,
-            'message' => 'Production not found'
+            'message' => 'Publication not found'
         ], 404);
     }
 
@@ -55,7 +55,7 @@ public function productsBySlug($slug)
         if (!$production) {
             return response()->json([
                 'status' => false,
-                'message' => 'Production not found'
+                'message' => 'Publication not found'
             ], 404);
         }
 
