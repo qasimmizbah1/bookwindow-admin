@@ -40,7 +40,6 @@ class ContactFormMail extends Mailable
     {
         return new Envelope(
             subject: 'Bookwindow Contact Form',
-            to: 'qasimmizbah@gmail.com', // This sets the recipient
         );
     }
 

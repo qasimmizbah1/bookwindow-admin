@@ -19,14 +19,17 @@ class ContactFormController extends Controller
         $validated = $request->validated();
 
         // Send email to admin
-        Mail::to(env('ADMIN_EMAIL'))
-            ->send(new ContactFormMail(
-                $validated['first_name'],
-                $validated['last_name'],
-                $validated['email'],
-                $validated['subject'],
-                $validated['emailMessage'],
-            ));
+        $adminEmail = config('mail.admin_email');
+        if (!empty($adminEmail)) {
+            Mail::to($adminEmail)
+                ->send(new ContactFormMail(
+                    $validated['first_name'],
+                    $validated['last_name'],
+                    $validated['email'],
+                    $validated['subject'],
+                    $validated['emailMessage'],
+                ));
+        }
 
         return response()->json([
             'message' => 'Your message has been sent successfully!'
