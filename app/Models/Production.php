@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Facades\Cache;
 
 class Production extends Model
 {
@@ -37,6 +38,20 @@ class Production extends Model
         });
         static::creating(function ($post) {
             $post->updated_by = auth()->id();
+        });
+        static::saved(function (self $production) {
+            Cache::forget('api_publications_index');
+            Cache::forget('api_home_page_data');
+            foreach (array_unique(array_filter([$production->slug, $production->getOriginal('slug')])) as $slug) {
+                Cache::forget('api_publication_slug_' . md5((string) $slug));
+            }
+        });
+        static::deleted(function (self $production) {
+            Cache::forget('api_publications_index');
+            Cache::forget('api_home_page_data');
+            if ($production->slug) {
+                Cache::forget('api_publication_slug_' . md5((string) $production->slug));
+            }
         });
     }
     public function updatedBy()

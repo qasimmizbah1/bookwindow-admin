@@ -73,13 +73,19 @@ class Category extends Model
         static::creating(function ($post) {
             $post->updated_by = auth()->id();
         });
-        static::saved(function () {
+        static::saved(function (self $category) {
             Cache::forget('api_categories_tree');
             Cache::forget('api_home_page_data');
+            foreach (array_unique(array_filter([$category->slug, $category->getOriginal('slug')])) as $slug) {
+                Cache::forget('api_category_slug_' . md5((string) $slug));
+            }
         });
-        static::deleted(function () {
+        static::deleted(function (self $category) {
             Cache::forget('api_categories_tree');
             Cache::forget('api_home_page_data');
+            if ($category->slug) {
+                Cache::forget('api_category_slug_' . md5((string) $category->slug));
+            }
         });
     }
     public function updatedBy()

@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 class Product extends Model
@@ -199,12 +200,80 @@ class Product extends Model
             }
         });
 
-        static::saved(function () {
-            Cache::forget('api_home_page_data');
+        static::saved(function (self $product) {
+            static::scheduleCatalogCacheFlush($product);
         });
 
-        static::deleted(function () {
+        static::deleted(function (self $product) {
+            static::scheduleCatalogCacheFlush($product);
+        });
+    }
+
+    /**
+     * Normalize category IDs from array or JSON string.
+     *
+     * @param  mixed  $raw
+     * @return int[]
+     */
+    private static function normalizeIdList(mixed $raw): array
+    {
+        if (is_string($raw)) {
+            $raw = json_decode($raw, true);
+        }
+
+        if (!is_array($raw)) {
+            return [];
+        }
+
+        return array_values(array_unique(array_filter(array_map('intval', $raw), fn (int $id): bool => $id > 0)));
+    }
+
+    /**
+     * Clear cached product, category, publication, and home payloads after commit.
+     */
+    private static function scheduleCatalogCacheFlush(self $product): void
+    {
+        $slugs = array_values(array_unique(array_filter([
+            $product->slug,
+            $product->getOriginal('slug'),
+        ])));
+
+        $categoryIds = array_values(array_unique(array_merge(
+            static::normalizeIdList($product->category_id),
+            static::normalizeIdList($product->getOriginal('category_id'))
+        )));
+
+        $productionIds = array_values(array_unique(array_filter([
+            (int) $product->production_id,
+            (int) $product->getOriginal('production_id'),
+        ])));
+
+        DB::afterCommit(function () use ($slugs, $categoryIds, $productionIds): void {
             Cache::forget('api_home_page_data');
+            Cache::forget('api_products_index');
+            Cache::forget('api_category_slug_' . md5('new-in'));
+
+            foreach ($slugs as $slug) {
+                Cache::forget('api_product_show_' . md5((string) $slug));
+            }
+
+            if (!empty($categoryIds)) {
+                $categorySlugs = Category::whereIn('id', $categoryIds)->pluck('slug');
+                foreach ($categorySlugs as $catSlug) {
+                    if ($catSlug) {
+                        Cache::forget('api_category_slug_' . md5((string) $catSlug));
+                    }
+                }
+            }
+
+            if (!empty($productionIds)) {
+                $publicationSlugs = Production::whereIn('id', $productionIds)->pluck('slug');
+                foreach ($publicationSlugs as $pubSlug) {
+                    if ($pubSlug) {
+                        Cache::forget('api_publication_slug_' . md5((string) $pubSlug));
+                    }
+                }
+            }
         });
     }
 }
